@@ -99,5 +99,5 @@ export interface WorksheetQuestion {
 export interface Worksheet {
   id: string; title: string; questions: WorksheetQuestion[];
   warnings: string[]; generatedCount: number; generatedAnswerCount: number;
-  usage: Record<string, unknown> | null; reviewed: boolean;
+  usage: Record<string, unknown> | null; reviewed: boolean; reviewId?: string;
 }

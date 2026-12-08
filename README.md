@@ -36,6 +36,40 @@ Gemini receives the original student PDF plus the teacher-approved rubric in one
 
 The user's full-sheet CLI trial returned 24 assessments in 76.5 seconds. This is one observed run, not a guaranteed latency or accuracy benchmark. Your API project's quota/billing applies. `store:false` disables interaction history, not all provider data processing.
 
+## Create teacher and student accounts
+
+CCP8 reads its account list from `backend/.env`. Generate a salted password hash for each account. From a terminal with Node installed, run:
+
+```bash
+printf 'Account password: '
+IFS= read -rs ccp8_password
+printf '\n'
+printf '%s' "$ccp8_password" | node -e 'const {randomBytes,scryptSync}=require("node:crypto"); const salt=randomBytes(16); const password=require("node:fs").readFileSync(0); if(!password.length) process.exit(1); console.log(salt.toString("hex")+":"+scryptSync(password,salt,64).toString("hex"));'
+unset ccp8_password
+```
+
+Add the email, role and output hash for each account on one line in your private backend configuration. Use a separate password for each account and replace both placeholders below.
+
+```dotenv
+AUTH_ACCOUNTS='[{"email":"teacher@example.com","role":"teacher","passwordHash":"REPLACE_WITH_TEACHER_HASH"},{"email":"student@example.com","role":"student","passwordHash":"REPLACE_WITH_STUDENT_HASH"}]'
+```
+
+Restart the backend and choose **Sign in as teacher** or **Sign in as student**. Grading and worksheet tools are available to teachers. Student accounts open a placeholder. For HTTPS use `AUTH_COOKIE_SECURE=true`, serve the frontend and API on the same site, and set `FRONTEND_ORIGIN` to the exact frontend origin. Keep `localhost` consistent in both URLs during local development.
+
+## Enable worksheet email
+
+Configure an authenticated SMTP account in `backend/.env` and restart the backend:
+
+```dotenv
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=your_smtp_username
+SMTP_PASSWORD=your_smtp_password
+SMTP_FROM=worksheets@example.com
+```
+
+Use a sender address permitted by your mail provider. Port 587 requires STARTTLS. Port 465 uses TLS from connection start. After approving a worksheet, enter the student's email address under **Email worksheet** and choose **Send worksheet**. The message includes all 15 practice questions, marks and any source credits as text in the email body. It excludes solutions, marking guidance and grading results. The student can receive the worksheet at any valid email address, including an address without a CCP8 account. For a print layout with rendered formulas, use **Student PDF**.
+
 ## Teacher workflow
 
 1. Upload the structured TXT key (UTF-8, up to 1 MiB). See [TXT format](docs/ccp8/text-key.md). No model or Poppler call is made to prepare the key.
@@ -57,7 +91,7 @@ Use a `choiceGroups` entry such as `{"id":"or20","questionIds":["20.A","20.B"],"
 - Gemini uses a 10-minute timeout and a 24,576 output-token cap. No automatic retries or provider fallback. Truncated/invalid responses fail explicitly. Quota/auth/billing/model-access errors stop remaining sheets in the batch; completed results are preserved. Check usage before manually retrying a timeout.
 - Jobs and approved schemes live in memory. Restarting the backend loses them; there is no durable student history or resume-after-refresh UI.
 - Uploaded keys remain in an OS temporary directory for the session. Idle sessions/results expire after two hours. Student PDFs are removed after processing. Abnormal process termination can leave OS temporary files; these are not a durable storage feature.
-- This is a local development app without accounts or access control. The default browser origin is localhost. It is not configured as a multi-user hosted grading service.
+- Teacher marking sessions and jobs are scoped to the account that created them. Sign-in lasts up to eight hours. Restarting the backend signs everyone out.
 
 ## Checks
 

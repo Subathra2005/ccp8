@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {api,waitForJob} from '../api';
 import type {FinalEvaluation,Rubric,Worksheet} from '../types/evaluation';
+import WorksheetEmail from './WorksheetEmail';
 import {printWorksheet} from '../utils/worksheetPrint';
 import 'katex/dist/katex.min.css';
 export default function LearningWorksheet({result,sessionId,rubric}:{result:FinalEvaluation;sessionId:string;rubric:Rubric}) {
@@ -8,24 +9,26 @@ export default function LearningWorksheet({result,sessionId,rubric}:{result:Fina
   const [selected,setSelected]=useState<string[]>(report?.topics.filter(t=>t.needsPractice).slice(0,15).map(t=>t.id)||[]);
   const [worksheet,setWorksheet]=useState<Worksheet|null>(null);
   const [editor,setEditor]=useState('');const [confirmed,setConfirmed]=useState(false);
-  const [busy,setBusy]=useState(false);const [progress,setProgress]=useState('');const [error,setError]=useState('');
+  const [working,setWorking]=useState(false);
+  const [sending,setSending]=useState(false);
+  const busy=working||sending;const [progress,setProgress]=useState('');const [error,setError]=useState('');
   if(!report)return null;
   const contextReady=!!(rubric.subject&&rubric.classLevel&&rubric.board);
   async function generate() {
-    setBusy(true);setError('');setProgress('Starting free retrieval…');
+    setWorking(true);setError('');setProgress('Starting free retrieval…');
     try {
       const job=await api<{jobId:string}>(`/schemes/${sessionId}/worksheets`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({evaluationId:result.evaluationId,topicIds:selected})});
       const data=await waitForJob<{worksheet:Worksheet}>(job.jobId,setProgress);
       setWorksheet(data.worksheet);setEditor(JSON.stringify(data.worksheet.questions,null,2));setConfirmed(false);
     } catch(e){setError(e instanceof Error?e.message:'Worksheet failed.');}
-    finally{setBusy(false);setProgress('');}
+    finally{setWorking(false);setProgress('');}
   }
   async function approve() {
-    setBusy(true);setError('');
+    setWorking(true);setError('');
     try {
       const data=await api<{worksheet:Worksheet}>(`/schemes/${sessionId}/worksheets/${worksheet!.id}/approve`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({questions:JSON.parse(editor),confirmed})});
       setWorksheet(data.worksheet);setEditor(JSON.stringify(data.worksheet.questions,null,2));
-    }catch(e){setError(e instanceof Error?e.message:'Invalid worksheet.');}finally{setBusy(false);}
+    }catch(e){setError(e instanceof Error?e.message:'Invalid worksheet.');}finally{setWorking(false);}
   }
   async function print(teacher:boolean){try{await printWorksheet(worksheet!,teacher);}catch(e){setError(e instanceof Error?e.message:'Could not open print view.');}}
   return <section className="card mb-4"><div className="card-body p-4">
@@ -44,7 +47,7 @@ export default function LearningWorksheet({result,sessionId,rubric}:{result:Fina
     {!contextReady&&<p className="text-warning">Add SUBJECT, CLASS and BOARD to the key before approval to enable worksheets.</p>}
     <button className="btn btn-primary" disabled={busy||!contextReady||!selected.length||selected.length>15} onClick={generate}>Create 15-question worksheet</button>
     {selected.length>15&&<p>Select at most 15 topics.</p>}
-    {busy&&<p role="status">{progress||'Saving review…'}</p>}
+    {working&&<p role="status">{progress||'Saving review…'}</p>}
     {error&&<p role="alert" className="alert alert-danger mt-3">{error}</p>}
     {worksheet&&<div className="mt-4">
       <h4>{worksheet.title}</h4><p>{15-worksheet.generatedCount} retrieved questions · {worksheet.generatedCount} generated questions · {worksheet.generatedAnswerCount} generated answers</p>
@@ -56,6 +59,11 @@ export default function LearningWorksheet({result,sessionId,rubric}:{result:Fina
       <button className="btn btn-outline-primary me-2" disabled={!worksheet.reviewed||busy} onClick={()=>print(false)}>Student PDF</button>
       <button className="btn btn-outline-primary" disabled={!worksheet.reviewed||busy} onClick={()=>print(true)}>Teacher answer key PDF</button>
       <p className="small mt-2">PDF buttons open your browser’s print dialog. Choose “Save as PDF”. The student version contains no answers.</p>
+      {worksheet.reviewed && worksheet.reviewId && (
+        <WorksheetEmail key={worksheet.reviewId}
+          path={`/schemes/${sessionId}/worksheets/${worksheet.id}/email`}
+          reviewId={worksheet.reviewId} disabled={working} onSending={setSending} />
+      )}
     </div>}
   </div></section>;
 }

@@ -2,10 +2,21 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import evaluationRoutes from "./routes/evaluationRoutes";
+import { currentAccount, login, logout, requireTeacher } from "./services/authService";
+
 const app = express();
+const frontendOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
 app.use(
-  cors({ origin: process.env.FRONTEND_ORIGIN || "http://localhost:5173" }),
+  cors({ origin: frontendOrigin, credentials: true }),
 );
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  const origin = req.get("Origin");
+  if (req.method === "POST" && origin && origin !== frontendOrigin) {
+    return res.status(403).json({ message: "Request origin is not allowed." });
+  }
+  return next();
+});
 app.use(express.json({ limit: "512kb" }));
 app.get("/api/health", (_req, res) =>
   res.json({
@@ -15,7 +26,10 @@ app.get("/api/health", (_req, res) =>
     model: "gemini-4-hydrogen",
   }),
 );
-app.use("/api", evaluationRoutes);
+app.post("/api/auth/login", login);
+app.get("/api/auth/session", currentAccount);
+app.post("/api/auth/logout", logout);
+app.use("/api", requireTeacher, evaluationRoutes);
 app.use(
   (
     error: Error,

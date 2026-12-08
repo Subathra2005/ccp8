@@ -1,4 +1,4 @@
-import {createWorksheetController, approveWorksheetController} from '../controllers/worksheetController';
+import {createWorksheetController, approveWorksheetController, emailWorksheetController} from '../controllers/worksheetController';
 import {
   Router,
   Request,
@@ -63,4 +63,5 @@ router.post(
 router.get("/jobs/:id", jobController);
 router.post("/schemes/:id/worksheets", createWorksheetController);
 router.post("/schemes/:id/worksheets/:worksheetId/approve", approveWorksheetController);
+router.post("/schemes/:id/worksheets/:worksheetId/email", emailWorksheetController);
 export default router;

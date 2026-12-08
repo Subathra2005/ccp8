@@ -1,6 +1,6 @@
 # Complete page and component guide
 
-One React page in App.tsx, normally `http://localhost:5173/`. Upload, marking-scheme review and batch results are states on that page, not URL routes. No login/dashboard/history page exists.
+App.tsx restores the login session and offers separate teacher and student sign-in choices at `http://localhost:5173/`. Teachers open the grading workspace. Students see a signed-in placeholder. Both roles can sign out.
 
 | State | Contents | Action |
 |---|---|---|
@@ -17,7 +17,7 @@ One React page in App.tsx, normally `http://localhost:5173/`. Upload, marking-sc
 ## Components
 
 - `FileUpload.tsx`: reusable key or multi-sheet uploader. Accept one .txt key (1 MiB) or ≤10 student PDFs (10 MiB each). Clear stored selection on invalid replacement (fixes the former stale-file bug). List filename and size, disable during work.
-- `App.tsx`: own draft/editor/approval/results/loading/progress/error state. No storage or router. Scheme edits reset confirmation; server approval is required. Start different key clears client state; server session expires later.
+- `TeacherWorkspace.tsx`: owns draft/editor/approval/results/loading/progress/error state. No storage or router. Scheme edits reset confirmation; server approval is required. Start different key clears client state; server session expires later.
 - `ScoreCard.tsx`: total / fixed maximum, percentage and progress, or “Pending review” without a progress bar when null. Gemini model and elapsed seconds are shown. Prominent provisional-result warning when review is required; show all transcription warnings.
 - `QuestionResult.tsx`: question marks/status (“Not scored” for null), counted/excluded/pending-choice flag, review badge, explanation, criterion table (awarded/max and why), method assessment, final answer assessment, diagram assessment. Expand source-page transcription and confidence.
 - `api.ts`: configurable API base, JSON error handling, queued/running/completed/failed polling every two seconds. No durable browser job recovery after refresh.
@@ -29,4 +29,4 @@ The current review editor is JSON plus a readable summary table. Teachers compar
 
 ## Topic reports and worksheets
 
-LearningWorksheet.tsx appears per successful sheet: topic evidence table, mistake types, topic selection, create-15 action, asynchronous progress/errors, source/generation counts, question/solution preview, JSON edits, confirmation and approval. Student PDF and Teacher answer key PDF stay disabled until approval; editing clears approval. Buttons use the browser print dialog (Save as PDF). Missing curriculum metadata explains how to enable the feature without breaking grading. See [worksheets](worksheets.md).
+LearningWorksheet.tsx appears per successful sheet: topic evidence table, mistake types, topic selection, create-15 action, asynchronous progress/errors, source/generation counts, question/solution preview, JSON edits, confirmation and approval. Student PDF and Teacher answer key PDF stay disabled until approval; editing clears approval. The PDF buttons open the browser print dialog. The approved worksheet also shows a form for emailing the questions to one student address. The form reports SMTP acceptance or a sending error. Missing curriculum metadata explains how to enable the feature without breaking grading. See [worksheets](worksheets.md).

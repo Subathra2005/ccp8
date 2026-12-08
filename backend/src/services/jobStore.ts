@@ -5,6 +5,7 @@ import path from "node:path";
 import { Rubric, FinalEvaluation, Worksheet } from "../types/evaluation";
 export interface Session {
   id: string;
+  owner: string;
   directory: string;
   keyFile: string;
   pages: number;
@@ -16,6 +17,7 @@ export interface Session {
 }
 interface Job {
   id: string;
+  owner: string;
   status: "queued" | "running" | "completed" | "failed";
   message: string;
   data?: unknown;
@@ -26,10 +28,11 @@ const jobs = new Map<string, Job>();
 const TTL = 2 * 60 * 60 * 1000;
 let tail: Promise<void> = Promise.resolve();
 let pending = 0;
-export async function createSession(keyFile: string, pages: number) {
+export async function createSession(keyFile: string, pages: number, owner: string) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ccp8-"));
   const session: Session = {
     id: randomUUID(),
+    owner,
     directory,
     keyFile: path.join(directory, pages === 0 ? "key.txt" : "key.pdf"),
     pages,
@@ -46,14 +49,15 @@ export async function createSession(keyFile: string, pages: number) {
   sessions.set(session.id, session);
   return session;
 }
-export function getSession(id: string) {
+export function getSession(id: string, owner: string) {
   const session = sessions.get(id);
-  if (!session || (!session.busy && session.expires < Date.now()))
+  if (!session || session.owner !== owner || (!session.busy && session.expires < Date.now()))
     throw new Error("Marking session expired. Upload the key again.");
   session.expires = Date.now() + TTL;
   return session;
 }
 export function enqueue(
+  owner: string,
   message: string,
   run: (update: (s: string) => void) => Promise<unknown>,
 ): string {
@@ -62,6 +66,7 @@ export function enqueue(
   const id = randomUUID();
   const job: Job = {
     id,
+    owner,
     status: "queued",
     message,
     data: undefined,
@@ -88,10 +93,10 @@ export function enqueue(
   });
   return id;
 }
-export function getJob(id: string) {
+export function getJob(id: string, owner: string) {
   const job = jobs.get(id);
   if (
-    !job ||
+    !job || job.owner !== owner ||
     (["completed", "failed"].includes(job.status) && job.expires < Date.now())
   )
     return undefined;

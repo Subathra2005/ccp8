@@ -14,13 +14,15 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "nodemailer": "^10.6.4"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.1",
     "@types/multer": "^2.0.0",
     "@types/node": "^22.10.2",
+    "@types/nodemailer": "^8.0.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.7.3"
   },

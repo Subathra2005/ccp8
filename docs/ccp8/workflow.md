@@ -2,7 +2,7 @@
 
 ## Setup and active flow
 
-Follow README: Node 22.12+, Poppler for PDF validation, and backend-only GEMINI_API_KEY. Gemini is the only provider; no provider selector or fallback remains. No Google SDK dependency is needed.
+Follow the README for Node 22.12+, Poppler, teacher and student accounts, optional SMTP, and the backend Gemini key. Gemini is the only provider; no provider selector or fallback remains. No Google SDK dependency is needed.
 
 1. Parse the structured TXT locally and return the draft with warnings.
 2. Teacher edits and approves answers, marks, split-ups and best-N choice policy. Validate and lock a deep copy.
@@ -43,4 +43,4 @@ Frontend npm test checks student/teacher print separation and escaped rendering;
 
 ## After grading
 
-Build a deterministic learning report from valid counted criterion awards plus the locked lesson/subtopic mappings. Use mistake classifications returned during the existing grading request. Store bounded evaluation/worksheet records in session memory. The separate worksheet action retrieves free public questions and makes one Gemini fallback call for gaps, then requires teacher review before local student/key PDF printing. See [worksheets](worksheets.md) for the complete workflow and limitations.
+Build a deterministic learning report from valid counted criterion awards plus the locked lesson/subtopic mappings. Use mistake classifications returned during the existing grading request. Store bounded evaluation/worksheet records in session memory. The separate worksheet action retrieves free public questions and makes one Gemini fallback call for gaps, then requires teacher review before student/key PDF printing or emailing the student worksheet. See [worksheets](worksheets.md) for the complete workflow and limitations.

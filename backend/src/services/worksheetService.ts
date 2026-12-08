@@ -63,5 +63,5 @@ export function reviewWorksheet(original:Worksheet,questions:unknown,confirmed:u
     return {...source,teacherEdited:source.teacherEdited || q.question!==source.question || q.answer!==source.answer || q.markingGuidance!==source.markingGuidance || q.marks!==source.marks || q.difficulty!==source.difficulty,question:q.question,answer:q.answer,markingGuidance:q.markingGuidance,marks:q.marks,difficulty:q.difficulty};
   });
   if(new Set(updated.map(q=>q.question.trim().toLowerCase())).size!==15)throw new Error('Remove duplicate worksheet questions.');
-  return {...original,questions:updated,reviewed:true};
+  return {...original,questions:updated,reviewed:true,reviewId:randomUUID()};
 }

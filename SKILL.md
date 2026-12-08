@@ -1,20 +1,20 @@
 ---
 name: ccp8-guide
-description: Understand and modify Subathra2005/ccp8, the Gemini-only handwritten answer evaluator. Use for TXT keys, teacher approval, PDF batches, marking split-ups, fixed totals, question-ID recovery, APIs, page behavior, setup, debugging, weakness reports, free retrieval, personalised worksheets and source navigation.
+description: Understand and modify Subathra2005/ccp8, the Gemini-only handwritten answer evaluator. Use for TXT keys, teacher approval, PDF batches, marking split-ups, fixed totals, question-ID recovery, APIs, page behavior, setup, debugging, weakness reports, free retrieval, personalised worksheets, teacher and student sign-in, worksheet email and source navigation.
 ---
 
 # CCP8 project guide
 
-Use [Subathra2005/ccp8](https://github.com/Subathra2005/ccp8). This guide describes the Gemini-only cleanup of 16 November 2026. Check the current branch and implementation before editing; do not confuse similarly named CCP repositories.
+Use [Subathra2005/ccp8](https://github.com/Subathra2005/ccp8). Check the current branch and implementation before editing; do not confuse similarly named CCP repositories.
 
 ## Read the relevant reference
 
 - [API contracts](docs/ccp8/api.md): every inbound/outbound endpoint, payload, limit and failure.
-- [Pages](docs/ccp8/pages.md): the single React page, approval state and result display.
+- [Pages](docs/ccp8/pages.md): sign-in, the teacher workspace, worksheet review and student placeholder.
 - [Workflow](docs/ccp8/workflow.md): request lifecycle, configuration, tests and limitations.
 - [TXT key and marking policy](docs/ccp8/text-key.md): record format, explicit split-ups and flexible grading rules.
 - [Repository map](docs/ccp8/repository-map.md): every tracked file and change navigation.
-- [Worksheets](docs/ccp8/worksheets.md): curriculum metadata, topic reports, free retrieval/fallback, review and separate PDFs.
+- [Worksheets](docs/ccp8/worksheets.md): curriculum metadata, topic reports, free retrieval/fallback, review, separate PDFs and student email.
 - [CLI trials](docs/ccp8/gemini-trial.md): optional all-question and Q19 diagnostics.
 - [README](README.md): runnable Mac setup and teacher instructions.
 
@@ -30,10 +30,12 @@ Use [Subathra2005/ccp8](https://github.com/Subathra2005/ccp8). This guide descri
 8. Preserve explicit split-ups and the approved flexible policy: accept valid alternate methods and correctly filled Venn diagrams; require working where appropriate; award partial credit according to where an error occurred; avoid double-crediting formulas or repeatedly penalizing follow-through. A valid complete uncrossed-out solution may earn full credit despite a later redundant copying slip.
 9. Process sheets sequentially in the global queue. Do not retry model calls automatically. Quota/auth/billing/access errors and timeouts stop remaining requests while retaining completed results. Keep invalid PDFs as independent per-file failures.
 10. Preserve worksheet privacy and separation: aggregate only valid counted assessed evidence, never diagnose weakness from absence/unreadability. Use locked lesson/subtopic mappings. Search free Wikibooks with curriculum labels only. Generate 15 slots, use one Gemini call only for missing questions/answers, retain source attribution and teacher review. Do not change grading totals. Print student and teacher documents separately; exclude all solutions from student markup.
-11. Keep backend/frontend evaluation types aligned. Update these references after behavior changes. Run backend tests and frontend tests/build/lint; distinguish mocked checks from live accuracy/speed observations.
+11. Assign roles from backend account configuration. Require teacher authorization at every scheme, grading, job and worksheet endpoint. Scope marking sessions, worksheet operations and job reads to the signed-in teacher. Student sign-in leads to a placeholder for future student work.
+12. Send the current approved worksheet to one validated student address through backend SMTP. Use server-stored questions, marks and source attribution. Omit answers, marking guidance, grading results and upload filenames. Require the current approval ID and keep SMTP credentials backend-only. Preserve both PDF print actions.
+13. Keep backend/frontend evaluation types aligned. Update these references after behavior changes. Run backend tests and frontend tests/build/lint; distinguish mocked checks from live accuracy/speed observations.
 
 ## Architecture and boundaries
 
-Use React/TypeScript/Vite/Bootstrap, Express/TypeScript/Multer, native fetch and Poppler `pdfinfo` only for PDF validation. There is one page and no database, accounts, durable history, manual awarded-score-edit/save API, PDF annotation or automatic resume. Sessions/jobs expire after two idle hours; student uploads are removed after processing. Keep Node 22.12+ compatibility.
+Use React/TypeScript/Vite/Bootstrap, Express/TypeScript/Multer, native fetch and Poppler `pdfinfo` only for PDF validation. Accounts use salted scrypt hashes in backend configuration. Login sessions use HttpOnly cookies and expire after eight hours or a backend restart. Marking sessions and completed jobs are kept in memory for up to two idle hours. Student uploads are removed after processing. See the README for account and SMTP setup. Keep Node 22.12+ compatibility.
 
 Trace TXT upload → parser → editable draft → approval/lock → original PDF + locked rubric → strict result validation and code scoring → nullable web results. A complete model response is still a proposed grade, not proof of handwriting or mathematical correctness. The user's 76.5-second full-sheet trial is a single observation, not a latency guarantee.

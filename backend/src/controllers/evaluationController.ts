@@ -23,9 +23,9 @@ export async function extractController(req: Request, res: Response) {
   try {
     const draft = parseTextKey(await fs.readFile(file.path, "utf8"));
     const pages = 0;
-    session = await createSession(file.path, pages);
+    session = await createSession(file.path, pages, res.locals.teacherEmail);
     const current = session;
-    const jobId = enqueue("Reading teacher answer key", async (update) => {
+    const jobId = enqueue(res.locals.teacherEmail, "Reading teacher answer key", async (update) => {
       try {
         update("Validating TXT scheme (no model extraction)");
         const evidence: never[] = [];
@@ -61,7 +61,7 @@ export async function extractController(req: Request, res: Response) {
 }
 export function approveController(req: Request, res: Response) {
   try {
-    const session = getSession(String(req.params.id));
+    const session = getSession(String(req.params.id), res.locals.teacherEmail);
     if (session.busy)
       return res
         .status(409)
@@ -95,7 +95,7 @@ export async function evaluateController(req: Request, res: Response) {
   let accepted = false;
   let releaseLock: (() => void) | undefined;
   try {
-    const session = getSession(String(req.body?.sessionId || ""));
+    const session = getSession(String(req.body?.sessionId || ""), res.locals.teacherEmail);
     if (!session.rubric)
       throw new Error("Review and approve the marking scheme first.");
     if (session.busy)
@@ -117,7 +117,7 @@ export async function evaluateController(req: Request, res: Response) {
     session.busy = true;
     let jobId: string;
     try {
-      jobId = enqueue("Evaluating answer sheets", async (update) => {
+      jobId = enqueue(res.locals.teacherEmail, "Evaluating answer sheets", async (update) => {
         const results: SheetResult[] = [];
         let batchStopReason: string | undefined;
         try {
@@ -178,10 +178,12 @@ export async function evaluateController(req: Request, res: Response) {
   }
 }
 export function jobController(req: Request, res: Response) {
-  const job = getJob(String(req.params.id));
-  return job
-    ? res.json({ success: true, ...job })
-    : res
-        .status(404)
-        .json({ success: false, message: "Job expired or not found." });
+  const job = getJob(String(req.params.id), res.locals.teacherEmail);
+  if (job) {
+    const { id, status, message, data, expires } = job;
+    return res.json({ success: true, id, status, message, data, expires });
+  }
+  return res
+    .status(404)
+    .json({ success: false, message: "Job expired or not found." });
 }

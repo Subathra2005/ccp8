@@ -1,6 +1,6 @@
 # Complete repository map
 
-Current Gemini-only source inventory (16 November 2026). Generated dependencies/build outputs, private credentials and uploaded student data are excluded.
+Current CCP8 source inventory. Generated dependencies/build outputs, private credentials and uploaded student data are excluded.
 
 | Path | Purpose |
 |---|---|
@@ -19,6 +19,8 @@ Current Gemini-only source inventory (16 November 2026). Generated dependencies/
 | `backend/src/controllers/evaluationController.ts` | TXT import, teacher approval/lock, sequential PDF batches, per-file outcomes and batch-stop policy. |
 | `backend/src/routes/evaluationRoutes.ts` | Multipart routes, 1 MiB TXT / 10 MiB PDF limits and failed-upload cleanup. |
 | `backend/src/server.ts` | Express startup, CORS, Gemini health response and global errors. |
+| `backend/src/services/authService.ts` | Configured account roles, scrypt verification, login throttling and teacher authorization. |
+| `backend/src/services/worksheetMailService.ts` | Student worksheet email rendering and authenticated SMTP delivery. |
 | `backend/src/services/geminiService.ts` | Private-key check, approved-rubric adapter, nullable results, usage and errors. |
 | `backend/src/services/jobStore.ts` | In-memory session/job queue, UUIDs, two-hour expiry and temporary files. |
 | `backend/src/services/pdfService.ts` | PDF header and page-count checks using pdfinfo; no image rendering. |
@@ -45,7 +47,8 @@ Current Gemini-only source inventory (16 November 2026). Generated dependencies/
 | `frontend/package-lock.json` | Pinned dependency graph. |
 | `frontend/package.json` | Package dependencies and run/build/test scripts. |
 | `frontend/public/favicon.svg` | Used browser favicon. |
-| `frontend/src/App.tsx` | Only application page: key upload, editable approval, locked scheme, batch upload and results. |
+| `frontend/src/App.tsx` | Role-specific sign-in, session restoration, sign-out and student placeholder. |
+| `frontend/src/TeacherWorkspace.tsx` | Key upload, editable approval, locked scheme, batch upload and results. |
 | `frontend/src/api.ts` | JSON API client and two-second job polling. |
 | `frontend/src/components/FileUpload.tsx` | TXT or multi-PDF upload selection and client validation. |
 | `frontend/src/components/QuestionResult.tsx` | Per-question/criterion marks, reasons, review/choice flags and student evidence. |
@@ -73,9 +76,10 @@ Current Gemini-only source inventory (16 November 2026). Generated dependencies/
 | `backend/src/services/learningService.ts` | Deterministic lesson/topic report from counted, readable criterion evidence. |
 | `backend/src/services/questionRetrievalService.ts` | Free fixed-origin Wikibooks search, bounded HTML extraction, source attribution and cache. |
 | `backend/src/services/worksheetService.ts` | 15-slot selection, single-call gap generation, validation and teacher review. |
-| `backend/src/controllers/worksheetController.ts` | Session-scoped worksheet jobs and approval endpoints. |
+| `backend/src/controllers/worksheetController.ts` | Session-scoped worksheet jobs, approval and email endpoints. |
 | `backend/tests/learning-worksheet.test.cjs` | Metadata, exclusions, retrieval, quota-free complete sources, fallback and provenance tests. |
 | `frontend/src/components/LearningWorksheet.tsx` | Teacher report, topic selection, generation, edits, approval and print controls. |
+| `frontend/src/components/WorksheetEmail.tsx` | Student recipient form and delivery result for an approved worksheet. |
 | `frontend/src/utils/worksheetPrint.ts` | Escaped answer-free student / teacher HTML and KaTeX print-to-PDF rendering. |
 | `frontend/tests/worksheet-print.test.cjs` | Solution exclusion and untrusted-markup rendering checks. |
 | `docs/ccp8/worksheets.md` | Curriculum fields, reports, free-source limits, fallback, review and PDF workflow. |

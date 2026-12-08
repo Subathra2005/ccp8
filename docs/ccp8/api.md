@@ -1,22 +1,30 @@
 # HTTP contracts
 
-This reference accompanies the TXT-key / handwritten-student-PDF implementation (16 November 2026). Base URL defaults to `http://localhost:5001/api`. No application auth exists. Session/job ids are random UUIDs and must be kept private in this local workflow.
+Base URL defaults to `http://localhost:5001/api`. All grading and worksheet routes require a teacher cookie. Session and job IDs are scoped to the teacher that created them.
 
 ## Complete endpoint inventory
 
 | Method | Path | Request | Response |
 |---|---|---|---|
 | GET | `/api/health` | None | 200 `{success:true,message,provider,model}`; process check only |
+| POST | `/api/auth/login` | JSON `{email,password,role}` | 200 `{account:{email,role}}` and HttpOnly cookie |
+| GET | `/api/auth/session` | Session cookie if signed in | 200 `{account}`, with null when signed out |
+| POST | `/api/auth/logout` | Session cookie if signed in | 200 `{account:null}` and cookie cleared |
 | POST | `/api/schemes/extract` | Multipart single `answerKey` TXT (1 MiB) | 202 `{success:true,jobId}` |
 | GET | `/api/jobs/:id` | Job UUID | 200 `{success:true,id,status,message,data?,expires}`; 404 if expired/missing |
 | POST | `/api/schemes/:id/approve` | JSON `{rubric,confirmed:true}` | 200 `{success:true,sessionId,rubric}` |
 | POST | `/api/evaluate` | Multipart `sessionId` and 1–10 `answerSheets` PDFs | 202 `{success:true,jobId}` |
 | POST | `/api/schemes/:id/worksheets` | JSON `{evaluationId,topicIds}` | 202 `{success:true,jobId}`; poll for `{worksheet}` |
 | POST | `/api/schemes/:id/worksheets/:worksheetId/approve` | JSON `{questions,confirmed:true}` | Reviewed worksheet JSON |
+| POST | `/api/schemes/:id/worksheets/:worksheetId/email` | JSON `{recipient,reviewId}` | 200 `{success:true}` after SMTP accepts the worksheet |
 | GET (outbound) | `https://en.wikibooks.org/w/api.php` | Curriculum search/page parse | Public question candidates; no student data |
 | POST (outbound, default) | `https://generativelanguage.googleapis.com/v1beta/interactions` | PDF plus locked rubric for grading; text tasks for worksheet gaps; JSON schema | Completed structured assessment |
 
 No fixed answer-key file, durable history, score-edit endpoint or separate provider upload exists. Worksheet approval is separate from grading. Framework CORS/preflight, GET-associated HEAD and default 404 are not custom application routes.
+
+## Authentication
+
+The configured account role must match the selected sign-in. Invalid credentials return 401 and repeated failures return 429. The browser includes cookies on API calls. Cookies expire after eight hours and server restart clears login sessions. Protected routes return 401 without a valid session and 403 for a student. A different teacher's job returns 404. POST requests with a browser Origin must match FRONTEND_ORIGIN.
 
 ## Upload and transport
 

@@ -33,6 +33,8 @@ LESSONS is an optional JSON list; mapped lessons must belong to it when present.
 5. Review the draft questions, solutions, marks, source links and provenance. Edit content using the worksheet JSON editor, then confirm and approve. Server-owned topic/source attribution cannot be forged through edits; teacher edits are labelled. The worksheet is separate from the original grading result.
 6. Use Student PDF or Teacher answer key PDF. These open the browser print dialog; choose Save as PDF. The student document has answer space and no solution fields. The teacher document contains solutions/expected points and marking guidance. KaTeX renders $...$/$$...$$ mathematics locally; other text uses browser Unicode fonts. No paid PDF service is used.
 
+7. To send the worksheet, enter one student email address and choose **Send worksheet**. The email includes the approved questions, marks and source credits in the message body. LaTeX appears as source text. PDF printing remains available for rendered mathematics.
+
 ## Free retrieval and limitations
 
 questionRetrievalService.ts uses the fixed public English Wikibooks MediaWiki API. It searches subject, lesson, subtopic and exercises, then fetches at most two matching pages per topic. Requests never contain student names, filenames, raw answers or marks. Search is free and requires no API key, but coverage and availability are not guaranteed. This is not a general web search service or an official board-question catalogue.
@@ -53,7 +55,8 @@ Gemini fallback generates exactly the missing slots, preserving retrieved questi
 Session memory retains up to 50 recent successful evaluations and 20 worksheets, expiring with the session. Restart loses them. This adds no database or durable history.
 
 - POST `/api/schemes/:id/worksheets`: JSON `{evaluationId,topicIds}`. Requires locked rubric, valid stored evaluation, curriculum context, distinct selected topics and idle session. Returns 202 `{success:true,jobId}`. Poll the existing job endpoint; completed `data` is `{worksheet}`.
-- POST `/api/schemes/:id/worksheets/:worksheetId/approve`: JSON `{questions,confirmed:true}`. Validates exactly 15 unique IDs, nonempty question/answer/guidance, finite marks 0.5–20 and known difficulty; retains server-owned provenance. Returns `{success:true,worksheet}` with `reviewed:true`.
+- POST `/api/schemes/:id/worksheets/:worksheetId/approve`: JSON `{questions,confirmed:true}`. Validates exactly 15 unique IDs, nonempty question/answer/guidance, finite marks 0.5–20 and known difficulty; retains server-owned provenance. Returns `{success:true,worksheet}` with `reviewed:true` and a new `reviewId`.
+- POST `/api/schemes/:id/worksheets/:worksheetId/email` accepts JSON `{recipient,reviewId}` from the worksheet's teacher. The recipient must be a single email address. The supplied review ID must match the current approval. The server builds the message using its stored worksheet. Invalid addresses return 400, expired sessions or worksheets return 404, busy or stale/unapproved worksheets return 409, missing SMTP configuration returns 503, and SMTP failure returns 502. SMTP acceptance returns `{success:true}`.
 
 Failures return 400 or a failed job; grading results are unchanged. Worksheets share the existing sequential queue and session lock. PDF printing is local in the browser, not a backend download endpoint. JSON bodies allow 512 KiB; rubric validation still limits schemes to 100,000 characters.
 
