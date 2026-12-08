@@ -39,3 +39,32 @@ Use [Subathra2005/ccp8](https://github.com/Subathra2005/ccp8). Check the current
 Use React/TypeScript/Vite/Bootstrap, Express/TypeScript/Multer, native fetch and Poppler `pdfinfo` only for PDF validation. Accounts and session tokens use SQLite. HttpOnly cookies expire after eight hours. The SQLite archive retains teacher uploads, jobs and grading records. Keep Node 22.13+ compatibility.
 
 Trace TXT upload → parser → editable draft → approval/lock → original PDF + locked rubric → strict result validation and code scoring → nullable web results. A complete model response is still a proposed grade, not proof of handwriting or mathematical correctness. The user's 76.5-second full-sheet trial is a single observation, not a latency guarantee.
+
+## Run CCP8 on another laptop
+
+Install Git, Node.js 22.13 or later with npm, Poppler (both pdfinfo and pdftotext), and unzip. On a Mac with Homebrew use `brew install poppler`. On Ubuntu or Debian use `sudo apt install poppler-utils unzip`. On Windows, both Poppler executables and unzip must be on PATH, or run both servers inside WSL with the Linux prerequisites. SQLite is included with the supported Node runtime.
+
+Clone the project and run these commands from the repository root. A private repository requires GitHub access for the person cloning it.
+
+```sh
+git clone --branch main https://github.com/Subathra2005/ccp8.git
+cd ccp8
+npm --prefix backend ci
+npm --prefix frontend ci
+cp backend/.env.example backend/.env
+```
+
+Edit the new backend/.env locally. Supply GEMINI_API_KEY for grading and learning plans. Set GEMINI_MODEL to a model supported by CCP8 and available to the key, for example gemini-3.5-flash-lite. For Gmail SMTP, use smtp.gmail.com, port 587, the sender's email as SMTP_USER and SMTP_FROM, and their Google app password without spaces as SMTP_PASSWORD. Email registration codes and worksheet delivery use these settings. AUTH_ACCOUNTS='[]' allows a fresh install to use verified sign-up. For preconfigured accounts follow the password-hash instructions in README.md. Keep AUTH_COOKIE_SECURE=false for local HTTP.
+
+Open two terminals in the repository root. Run `npm --prefix backend run dev` in the first and `npm --prefix frontend run dev` in the second. Visit the local URL printed by Vite, normally http://localhost:5173. Select a role, choose Create an account, and verify the emailed code. Use separate email addresses for teacher and student accounts.
+
+If the shell prompt already shows backend or frontend, use `npm run dev` in that folder. An error containing backend/backend/package.json means the backend prefix was applied twice. For an existing Node 22.12.0 installation on macOS or Linux, launch the backend from its directory with `NODE_OPTIONS=--experimental-sqlite npm run dev`. Prefer the supported version for a new installation. For a sign-in connection error, open http://localhost:5001/api/health, check the backend terminal, and use VITE_API_BASE_URL=/api in an existing frontend/.env. Restart both servers after configuration changes.
+
+## Workflows and persistence
+
+- Teachers upload a structured TXT key, approve the rubric, grade student PDFs, inspect marks and select practice topics. The worksheet searches CBSE, NCERT or Tamil Nadu sources according to the approved curriculum. Review formatted questions and solutions before approving. The email attaches the student PDF. Saved teacher work reopens submitted keys, uploads, evaluated batches, worksheets and delivery records.
+- Students receive worksheets addressed to their sign-in email, can download the PDF, upload completed work for grading, and inspect Results. A roadmap uses their topic, starting knowledge, language, daily minutes, video preference, and notes/PDF preferences. Resource lookup searches the web with an Internet Archive fallback. Video length is a preference.
+- Each student can have six active roadmaps. Each module uses an MCQ test followed by a written summative assessment. A 60% score advances the learner. Scores, feedback and time spent inform the next practice material.
+- The test requests fullscreen before showing questions. Hiding the tab, leaving fullscreen, or a heartbeat gap beyond 90 seconds interrupts the attempt. The server locks that roadmap for four hours and records the interruption. Browser supervision cannot block operating-system shortcuts.
+- Starting the backend from its package directory stores data at backend/student-data/workspace.sqlite. STUDENT_DB can select another persistent path. A fresh clone creates a separate database. Keep database files, uploads, SMTP credentials and API keys private. For an authorized migration, stop the backend before copying the database and any SQLite sidecar files.
+- Verify a release from the root using `npm --prefix backend test`, `npm --prefix frontend test`, `npm --prefix frontend run lint` and `npm --prefix frontend run build`. The automated suite uses mocked external services for integration checks. For a live setup check, register a test account and deliver an approved worksheet to an inbox you control.
