@@ -25,7 +25,7 @@ async function testTeacherFlow(model) {
   let body='';for await(const chunk of req)body+=chunk;
   const data=JSON.parse(body);
   assert.equal(data.model,model);
-  if(data.input[0].type==='text'){generatedCalls++;const ids=data.response_format.schema.properties.questions.items.properties.id.enum;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({status:'completed',output_text:JSON.stringify({questions:ids.map(id=>({id,question:`Explain vitamin example ${id}?`,answer:'Teacher solution',markingGuidance:'One mark for explanation',marks:1,difficulty:'practice'}))}),usage:{total_tokens:50}}));return;}
+  if(data.input[0].type==='text'){generatedCalls++;const ids=data.response_format.schema.properties.questions.items.properties.id.enum;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({status:'completed',output_text:JSON.stringify({questions:ids.map(id=>({id,question:`Explain vitamin example ${id} using ${String.raw`$\frac{1}{2}$`}?`,answer:'Teacher solution',markingGuidance:'One mark for explanation',marks:1,difficulty:'practice'}))}),usage:{total_tokens:50}}));return;}
   calls++;
   assert.equal(req.url,'/interactions');
   assert.equal(data.store,false);assert.equal(req.headers['x-goog-api-key'],'test-secret');
@@ -129,6 +129,10 @@ async function testTeacherFlow(model) {
   const message=JSON.parse(await fs.readFile(sentMail,'utf8'));
   assert.equal(message.to.address,sendBody.recipient);
   assert.equal((message.text.match(/Explain vitamin example/g)||[]).length,15);
+  assert.equal(message.attachments.length,15);
+  assert.match(message.html,/<img src="cid:equation-1.png@ccp8.worksheet"/);
+  assert.deepEqual(message.attachments[0].content.data.slice(0,8),[137,80,78,71,13,10,26,10]);
+  assert.doesNotMatch(message.html,/Teacher solution|One mark for explanation|student0\.pdf/);
   assert.doesNotMatch(message.text,/Teacher solution|One mark for explanation|student0\.pdf/);
   const oversized=new FormData();oversized.append('sessionId',draft.sessionId);oversized.append('answerSheets',new Blob([Buffer.alloc(10*1024*1024+1)],{type:'application/pdf'}),'large.pdf');assert.equal((await request('/evaluate',{method:'POST',body:oversized})).status,413);
   mode='uncertain';r=await batch();assert.equal(r.results[0].data.totalMarks,null);assert.equal(r.results[0].data.questions[0].criteria[0].obtainedMarks,null);
