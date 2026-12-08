@@ -30,7 +30,7 @@ export default function LearningWorksheet({result,sessionId,rubric}:{result:Fina
       setWorksheet(data.worksheet);setEditor(JSON.stringify(data.worksheet.questions,null,2));
     }catch(e){setError(e instanceof Error?e.message:'Invalid worksheet.');}finally{setWorking(false);}
   }
-  let preview = worksheet?.questions;
+  let preview: Worksheet["questions"] | undefined;
   try {
     const edits = JSON.parse(editor);
     if (worksheet && Array.isArray(edits) && edits.length === worksheet.questions.length &&

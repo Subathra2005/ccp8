@@ -4,7 +4,7 @@ Upload one structured UTF-8 TXT answer key, review its directly parsed marking s
 
 ## Run on a MacBook Air M1 (8 GB)
 
-Install Node 22.12+ and Poppler (`brew install poppler`). Gemini is the only evaluation provider.
+Install Node 22.13+ and Poppler (`brew install poppler`). Gemini is the only evaluation provider.
 
 From the repository root:
 
@@ -64,7 +64,7 @@ Add the email, role and output hash for each account on one line in your private
 AUTH_ACCOUNTS='[{"email":"teacher@example.com","role":"teacher","passwordHash":"REPLACE_WITH_TEACHER_HASH"},{"email":"student@example.com","role":"student","passwordHash":"REPLACE_WITH_STUDENT_HASH"}]'
 ```
 
-Restart the backend and choose **Sign in as teacher** or **Sign in as student**. Grading and worksheet tools are available to teachers. Student accounts open a placeholder. For HTTPS use `AUTH_COOKIE_SECURE=true`, serve the frontend and API on the same site, and set `FRONTEND_ORIGIN` to the exact frontend origin. Keep `localhost` consistent in both URLs during local development.
+Restart the backend and choose **Sign in as teacher** or **Sign in as student**. Grading and worksheet tools are available to teachers. Student accounts open their personal learning workspace. Use Node 22.13 or later for the backend. For HTTPS use `AUTH_COOKIE_SECURE=true`, serve the frontend and API on the same site, and set `FRONTEND_ORIGIN` to the exact frontend origin. Keep `localhost` consistent in both URLs during local development.
 
 ## Enable worksheet email
 
@@ -135,3 +135,14 @@ Add SUBJECT, CLASS and BOARD headers and LESSON/SUBTOPIC to each key record (opt
 The app searches official CBSE, NCERT or Tamil Nadu sources for matching questions using Poppler pdftotext and unzip for archived papers, then uses Gemini only for missing questions or solutions. Coverage is limited and source questions need syllabus review; no paid search API is used. Gemini fallback consumes your project's quota. Review/edit the questions and teacher solutions, approve, then select **Student PDF** or **Teacher answer key PDF** and choose **Save as PDF** in the browser dialog.
 
 See [key example and full worksheet guide](docs/ccp8/worksheets.md). Old keys continue to grade; missing metadata simply disables or limits this feature. Supports arbitrary subjects/classes through supplied curriculum context, not a built-in syllabus catalogue. The frontend also has `npm test` checks for answer-free student print output.
+
+
+### Student workspace
+
+Students can keep six active roadmaps. Each plan uses their topic, starting level, language, daily study time and resource preferences. Students can find study notes, PDFs and videos for the current module. Search results depend on the external provider. A direct search link remains available when retrieval fails. Video length is a search preference.
+
+Each module has an MCQ test followed by a written summative test. A score of 60% advances the learner. Lower scores lead to focused revision and another attempt. Gemini adjusts study material and test difficulty based on scores, feedback and pace. Submitted tests can be graded again after a provider failure. Assessment history includes completed and interrupted attempts.
+
+Tests require a browser with fullscreen support on localhost or HTTPS. Leaving fullscreen or hiding the tab interrupts the attempt and locks that roadmap for four hours. A missing heartbeat for 90 seconds also triggers the lock, including a prolonged network interruption. The server enforces the deadline. Browser events cannot enforce device-wide exam supervision.
+
+Worksheets successfully emailed after this update appear under the matching student email. Students can view questions, download the approved PDF and upload their completed PDF for Gemini grading. Private student records persist in the local SQLite database at `backend/student-data/workspace.sqlite` when started from the backend directory. Set `STUDENT_DB` for another persistent storage path. Deploy one backend process per database.

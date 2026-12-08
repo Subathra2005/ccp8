@@ -115,3 +115,11 @@ setInterval(() => {
   for (const [key, session] of sessions) if (session.expires <= now) sessions.delete(key);
   for (const [key, limit] of attempts) if (limit.expires <= now) attempts.delete(key);
 }, 60_000).unref();
+
+export function requireStudent(req: Request, res: Response, next: NextFunction) {
+  const account = accountFor(req);
+  if (!account) return res.status(401).json({message:"Sign in to continue."});
+  if (account.role !== "student") return res.status(403).json({message:"Student sign-in required."});
+  res.locals.studentEmail = account.email;
+  next();
+}

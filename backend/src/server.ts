@@ -1,3 +1,5 @@
+import studentRoutes from "./routes/studentRoutes";
+import {requireStudent} from "./services/authService";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -30,6 +32,7 @@ app.get("/api/health", (_req, res) =>
 app.post("/api/auth/login", login);
 app.get("/api/auth/session", currentAccount);
 app.post("/api/auth/logout", logout);
+app.use("/api/student",requireStudent,studentRoutes);
 app.use("/api", requireTeacher, evaluationRoutes);
 app.use(
   (

@@ -47,7 +47,7 @@ Current CCP8 source inventory. Generated dependencies/build outputs, private cre
 | `frontend/package-lock.json` | Pinned dependency graph. |
 | `frontend/package.json` | Package dependencies and run/build/test scripts. |
 | `frontend/public/favicon.svg` | Used browser favicon. |
-| `frontend/src/App.tsx` | Role-specific sign-in, session restoration, sign-out and student placeholder. |
+| `frontend/src/App.tsx` | Role-specific sign-in, session restoration, sign-out and student workspace. |
 | `frontend/src/TeacherWorkspace.tsx` | Key upload, editable approval, locked scheme, batch upload and results. |
 | `frontend/src/api.ts` | JSON API client and two-second job polling. |
 | `frontend/src/components/FileUpload.tsx` | TXT or multi-PDF upload selection and client validation. |

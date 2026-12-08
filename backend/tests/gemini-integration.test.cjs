@@ -59,7 +59,7 @@ async function testTeacherFlow(model) {
  });
  const child=spawn(process.execPath,['--require',preload,'dist/server.js'],{
   cwd:path.resolve(__dirname,'..'),
-  env:{...process.env,PORT:String(port),GEMINI_API_KEY:'test-secret',GEMINI_MODEL:model,AUTH_ACCOUNTS:JSON.stringify(accounts),
+  env:{...process.env,STUDENT_DB:path.join(temporary,'test.sqlite'),PORT:String(port),GEMINI_API_KEY:'test-secret',GEMINI_MODEL:model,AUTH_ACCOUNTS:JSON.stringify(accounts),
    SMTP_HOST:'smtp.example.test',SMTP_PORT:'587',SMTP_USER:'mail-user',SMTP_PASSWORD:'mail-password',SMTP_FROM:'school@example.test'},
   stdio:'pipe'
  });
@@ -108,7 +108,7 @@ async function testTeacherFlow(model) {
   const wrong=await request(`/schemes/${draft.sessionId}/worksheets`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...worksheetBody,topicIds:['forged']})});assert.equal(wrong.status,400);
   const worksheetPath=`/schemes/${draft.sessionId}/worksheets/${sheet.id}`;
   const emailPath=worksheetPath+'/email';
-  const sendBody={recipient:'recipient@example.test',reviewId:'draft'};
+  const sendBody={recipient:'student@example.test',reviewId:'draft'};
   assert.equal((await jsonPost(emailPath,sendBody,'')).status,401);
   assert.equal((await jsonPost(emailPath,sendBody,student)).status,403);
   assert.equal((await jsonPost(emailPath,sendBody,otherTeacher)).status,404);
@@ -135,6 +135,11 @@ async function testTeacherFlow(model) {
   assert.deepEqual(message.attachments[0].content.data.slice(0,8),[137,80,78,71,13,10,26,10]);
   assert.doesNotMatch(message.html,/Teacher solution|One mark for explanation|student0\.pdf/);
   assert.doesNotMatch(message.text,/Teacher solution|One mark for explanation|student0\.pdf/);
+  const inbox=await request('/student',{},student).then(r=>r.json());
+  assert.equal(inbox.worksheets.length,1);
+  assert.doesNotMatch(JSON.stringify(inbox),/Teacher solution|One mark for explanation/);
+  const studentPdf=await request('/student/worksheets/'+inbox.worksheets[0].id+'/pdf',{},student);
+  assert.equal(studentPdf.status,200);assert.match(studentPdf.headers.get('content-type'),/pdf/);
   const oversized=new FormData();oversized.append('sessionId',draft.sessionId);oversized.append('answerSheets',new Blob([Buffer.alloc(10*1024*1024+1)],{type:'application/pdf'}),'large.pdf');assert.equal((await request('/evaluate',{method:'POST',body:oversized})).status,413);
   mode='uncertain';r=await batch();assert.equal(r.results[0].data.totalMarks,null);assert.equal(r.results[0].data.questions[0].criteria[0].obtainedMarks,null);
   mode='missing';r=await batch();assert.equal(r.results[0].data.totalMarks,null);assert.equal(r.results[0].data.questions[0].status,'not_evaluated');

@@ -1,3 +1,4 @@
+import {assign} from "../services/studentStore";
 import {Request, Response} from 'express';
 import { normalizeEmail } from "../services/authService";
 import { MailUnavailable, sendWorksheetEmail } from "../services/worksheetMailService";
@@ -65,6 +66,7 @@ export async function emailWorksheetController(req: Request, res: Response) {
   session.busy = true;
   try {
     await sendWorksheetEmail(worksheet, recipient);
+    assign(recipient,worksheet);
     return res.json({ success: true });
   } catch (error) {
     if (error instanceof MailUnavailable) {

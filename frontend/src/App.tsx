@@ -1,3 +1,4 @@
+import StudentWorkspace from "./components/StudentWorkspace";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import TeacherWorkspace from "./TeacherWorkspace";
@@ -82,10 +83,7 @@ export default function App() {
       ) : account?.role === "teacher" ? (
         <TeacherWorkspace />
       ) : account?.role === "student" ? (
-        <main className="container py-4">
-          <h1>Student workspace</h1>
-          <p>Signed in as {account.email}. Student features are coming in a later update.</p>
-        </main>
+        <StudentWorkspace key={account.email} />
       ) : (
         <main className="container py-5" style={{ maxWidth: 480 }}>
           <section className="card shadow-sm">

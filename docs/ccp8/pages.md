@@ -1,6 +1,6 @@
 # Complete page and component guide
 
-App.tsx restores the login session and offers separate teacher and student sign-in choices at `http://localhost:5173/`. Teachers open the grading workspace. Students see a signed-in placeholder. Both roles can sign out.
+App.tsx restores the login session and offers separate teacher and student sign-in choices at `http://localhost:5173/`. Teachers open the grading workspace. Students see their private roadmap workspace, worksheets and assessment history. Both roles can sign out.
 
 | State | Contents | Action |
 |---|---|---|
