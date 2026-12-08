@@ -21,6 +21,7 @@ export interface GeminiReport {
   usage:Record<string,unknown>|null;
   result:{maximum_marks:number; total_marks:number|null; review_required:boolean; warnings:string[]; questions:GeminiQuestion[]};
 }
+export function getGeminiModel(): 'gemini-4-hydrogen' | 'gemini-3.8-flash';
 export function evaluatePdf(options:{pdf:Buffer; rubric:Rubric; apiKey:string; pages:number; fetchImpl?:typeof fetch}):Promise<GeminiReport>;
 export function validateResult(data:unknown,rubric:Rubric,pages:number):GeminiReport['result'];
 

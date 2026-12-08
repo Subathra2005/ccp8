@@ -1,4 +1,13 @@
-const MODEL = 'gemini-4-hydrogen';
+const DEFAULT_MODEL = 'gemini-4-hydrogen';
+
+function getGeminiModel() {
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  if (model !== DEFAULT_MODEL && model !== 'gemini-3.8-flash') {
+    throw new Error('GEMINI_MODEL must be gemini-4-hydrogen or gemini-3.8-flash.');
+  }
+  return model;
+}
+
 const text = {type:'string'};
 const strings = {type:'array',items:text};
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -80,11 +89,12 @@ async function evaluatePdf({pdf,rubric,apiKey,pages,fetchImpl=fetch}) {
 }
 async function requestJson({input,responseSchema,apiKey,fetchImpl=fetch}) {
   if(!apiKey?.trim()) throw new Error('Set GEMINI_API_KEY in backend/.env first.');
+  const model = getGeminiModel();
   const started=Date.now();
   const response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/interactions',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(600000),
     headers:{'Content-Type':'application/json','x-goog-api-key':apiKey,'Api-Revision':'2026-05-20'},
-    body:JSON.stringify({model:MODEL,store:false,input,
+    body:JSON.stringify({model,store:false,input,
       response_format:{type:'text',mime_type:'application/json',schema:responseSchema},generation_config:{max_output_tokens:24576}}),
   });
   let data;try{data=JSON.parse(await response.text());}catch{throw new Error(`Gemini HTTP ${response.status}: non-JSON response. No score accepted.`);}
@@ -97,7 +107,7 @@ async function requestJson({input,responseSchema,apiKey,fetchImpl=fetch}) {
   if(data.status!=='completed') throw new Error(`Gemini status ${data.status}. No partial assessment accepted.`);
   const output=data.steps?.filter(s=>s.type==='model_output').flatMap(s=>s.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')||data.output_text;
   let result;try{result=JSON.parse(output);}catch{throw new Error('Invalid JSON assessment. No score accepted.');}
-  return {model:MODEL,elapsed_seconds:Math.round((Date.now()-started)/100)/10,usage:data.usage||null,result};
+  return {model,elapsed_seconds:Math.round((Date.now()-started)/100)/10,usage:data.usage||null,result};
 }
 
-module.exports={evaluatePdf,validateResult,requestJson};
+module.exports={evaluatePdf,validateResult,requestJson,getGeminiModel};

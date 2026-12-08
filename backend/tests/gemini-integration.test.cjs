@@ -15,13 +15,15 @@ test('Teacher web flow preserves grading, protects jobs and emails approved work
  const fs=require('node:fs/promises'); const os=require('node:os'); const path=require('node:path');
  const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'ccp8-test-'));
  let calls=0;let generatedCalls=0;let mode='valid';
+ const model='gemini-3.8-flash';
  const mock=http.createServer(async(req,res)=>{
   if(req.url.startsWith('/wiki')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({query:{search:[]}}));return;}
   let body='';for await(const chunk of req)body+=chunk;
   const data=JSON.parse(body);
+  assert.equal(data.model,model);
   if(data.input[0].type==='text'){generatedCalls++;const ids=data.response_format.schema.properties.questions.items.properties.id.enum;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({status:'completed',output_text:JSON.stringify({questions:ids.map(id=>({id,question:`Explain vitamin example ${id}?`,answer:'Teacher solution',markingGuidance:'One mark for explanation',marks:1,difficulty:'practice'}))}),usage:{total_tokens:50}}));return;}
   calls++;
-  assert.equal(req.url,'/interactions');assert.equal(data.model,'gemini-4-hydrogen');
+  assert.equal(req.url,'/interactions');
   assert.equal(data.store,false);assert.equal(req.headers['x-goog-api-key'],'test-secret');
   assert.equal(data.input[0].data,pdf().toString('base64'));
   assert.ok(data.input[1].text.includes('Teacher corrected answer'));
@@ -53,7 +55,7 @@ test('Teacher web flow preserves grading, protects jobs and emails approved work
  });
  const child=spawn(process.execPath,['--require',preload,'dist/server.js'],{
   cwd:path.resolve(__dirname,'..'),
-  env:{...process.env,PORT:String(port),GEMINI_API_KEY:'test-secret',AUTH_ACCOUNTS:JSON.stringify(accounts),
+  env:{...process.env,PORT:String(port),GEMINI_API_KEY:'test-secret',GEMINI_MODEL:model,AUTH_ACCOUNTS:JSON.stringify(accounts),
    SMTP_HOST:'smtp.example.test',SMTP_PORT:'587',SMTP_USER:'mail-user',SMTP_PASSWORD:'mail-password',SMTP_FROM:'school@example.test'},
   stdio:'pipe'
  });
@@ -79,7 +81,7 @@ test('Teacher web flow preserves grading, protects jobs and emails approved work
  async function poll(id){for(let i=0;i<200;i++){const j=await (await request('/jobs/'+id)).json();if(j.status==='completed')return j.data;if(j.status==='failed')throw new Error(j.message);await sleep(25);}throw new Error('Timed out');}
  try {
   for(let i=0;i<100;i++){try{if((await fetch(base+'/health')).ok)break;}catch{}await sleep(30);}
-  const health=await (await fetch(base+'/health')).json();assert.equal(health.provider,'gemini');assert.equal(health.model,'gemini-4-hydrogen');assert.ok(!JSON.stringify(health).includes('test-secret'),logs);
+  const health=await (await fetch(base+'/health')).json();assert.equal(health.provider,'gemini');assert.equal(health.model,model);assert.ok(!JSON.stringify(health).includes('test-secret'),logs);
   assert.equal((await request('/jobs/unknown')).status,401);
   await signIn('student@example.test','teacher',401);
   const student=await signIn('student@example.test','student');

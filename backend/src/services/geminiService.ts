@@ -1,11 +1,12 @@
 import fs from 'node:fs/promises';
-import { evaluatePdf } from '../../lib/gemini.cjs';
+import { evaluatePdf, getGeminiModel } from '../../lib/gemini.cjs';
 import { FinalEvaluation, Rubric, MistakeType } from '../types/evaluation';
 import { validateRubric } from '../utils/rubric';
 
 export function checkGeminiConfiguration() {
   if (!process.env.GEMINI_API_KEY?.trim())
     throw new Error('Add GEMINI_API_KEY to backend/.env and restart the backend.');
+  getGeminiModel();
 }
 export function shouldStopBatch(error: unknown): boolean {
   return error instanceof Error && ('stopBatch' in error && error.stopBatch === true || error.name === 'TimeoutError');

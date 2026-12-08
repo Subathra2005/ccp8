@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import { getGeminiModel } from "../lib/gemini.cjs";
 import evaluationRoutes from "./routes/evaluationRoutes";
 import { currentAccount, login, logout, requireTeacher } from "./services/authService";
 
@@ -23,7 +24,7 @@ app.get("/api/health", (_req, res) =>
     success: true,
     message: "Automated Evaluation API is running",
     provider: "gemini",
-    model: "gemini-4-hydrogen",
+    model: getGeminiModel(),
   }),
 );
 app.post("/api/auth/login", login);
