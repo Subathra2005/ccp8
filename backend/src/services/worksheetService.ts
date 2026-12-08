@@ -11,7 +11,7 @@ export function worksheetContext(rubric:Rubric,topics:LearningTopic[]) {
 }
 export async function createWorksheet(rubric:Rubric,topics:LearningTopic[],update:(s:string)=>void=()=>{},dependencies:{retrieve?:typeof retrieveQuestions;generate?:typeof requestJson}={}):Promise<Worksheet> {
   worksheetContext(rubric,topics);
-  update('Searching free, openly licensed questions by lesson and topic');
+  update('Searching official board papers and textbook exercises');
   const retrieval=await (dependencies.retrieve||retrieveQuestions)(rubric,topics);
   const slots:Array<{id:string;topic:LearningTopic;candidate?:Candidate}>=[];
   const used=new Set<string>();
@@ -56,7 +56,7 @@ export async function createWorksheet(rubric:Rubric,topics:LearningTopic[],updat
     generatedCount:questions.filter(q=>q.origin==='generated').length,generatedAnswerCount:questions.filter(q=>q.answerOrigin==='generated').length,
     warnings:[...retrieval.warnings,
       ...(rewrittenQuestions.length ? [`Gemini reworded retrieved questions ${rewrittenQuestions.join(', ')} while generating solutions. The worksheet uses the original wording. Check that those solutions answer the originals.`] : []),
-      'Teacher review required: confirm topic fit, question wording, solutions and marks. This is targeted practice, not a prediction of exam questions.',...(questions.some(q=>q.source)?['Retrieved/adapted Wikibooks content retains source attribution and CC BY-SA 4.0 terms; source-question marks and difficulty are provisional.']:[])]};
+      'Teacher review required: confirm topic fit, question wording, solutions and marks. This is targeted practice, not a prediction of exam questions.',...(questions.some(q=>q.source)?['Check the cited paper, page, question, marks and syllabus fit before distributing the worksheet.']:[])]};
 }
 export function reviewWorksheet(original:Worksheet,questions:unknown,confirmed:unknown):Worksheet {
   if(confirmed!==true)throw new Error('Confirm that you checked all 15 questions and solutions.');

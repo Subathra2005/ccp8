@@ -21,7 +21,7 @@ async function testTeacherFlow(model) {
  const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'ccp8-test-'));
  let calls=0;let generatedCalls=0;let mode='valid';
  const mock=http.createServer(async(req,res)=>{
-  if(req.url.startsWith('/wiki')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({query:{search:[]}}));return;}
+  if(req.url==='/catalogue'){res.end('<html></html>');return;}
   let body='';for await(const chunk of req)body+=chunk;
   const data=JSON.parse(body);
   assert.equal(data.model,model);
@@ -42,7 +42,7 @@ async function testTeacherFlow(model) {
  const sentMail=path.join(temporary,'sent.json');
  await fs.writeFile(preload,`
   const original=global.fetch;
-  global.fetch=(url,opts)=>original(String(url).startsWith('https://en.wikibooks.org/w/api.php')?'http://127.0.0.1:${mock.address().port}/wiki':url==='https://generativelanguage.googleapis.com/v1beta/interactions'?'http://127.0.0.1:${mock.address().port}/interactions':url,opts);
+  global.fetch=(url,opts)=>original(['cbseacademic.nic.in','ncert.nic.in','www.cbse.gov.in'].includes(new URL(url).hostname)?'http://127.0.0.1:${mock.address().port}/catalogue':url==='https://generativelanguage.googleapis.com/v1beta/interactions'?'http://127.0.0.1:${mock.address().port}/interactions':url,opts);
   const mail=require(require.resolve('nodemailer',{paths:[process.cwd()]}));
   mail.createTransport=options=>{
    require('node:assert/strict').equal(options.requireTLS,true);

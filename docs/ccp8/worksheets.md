@@ -37,16 +37,9 @@ LESSONS is an optional JSON list; mapped lessons must belong to it when present.
 
 ## Free retrieval and limitations
 
-questionRetrievalService.ts uses the fixed public English Wikibooks MediaWiki API. It searches subject, lesson, subtopic and exercises, then fetches at most two matching pages per topic. Requests never contain student names, filenames, raw answers or marks. Search is free and requires no API key, but coverage and availability are not guaranteed. This is not a general web search service or an official board-question catalogue.
+The server selects catalogues from the approved board, class and subject. CBSE sources include the Classes 6–10 competency banks, NCERT Exemplar units, the Class XII bank, 2026–27 sample papers, skill sample papers and previous examination archives. Tamil Nadu uses the SCERT textbook catalogue with medium selection and DGE past papers for Classes 10 and 12. An unspecified state or unsupported board produces a coverage warning.
 
-The extractor retains conservative, self-contained plain-text questions, preserves available LaTeX, pairs explicit inline or definition-list answers, skips missing-figure/table questions and deduplicates. It does not guess answers, scrape paywalls or follow arbitrary model-provided URLs. Source questions remain candidates: teachers must confirm class/board/syllabus fit and difficulty. Retrieved source marks default to 1 and difficulty to practice pending teacher review; no fabricated exam-frequency claim is made.
-
-Retrieved/adapted content includes revision URLs and CC BY-SA 4.0 attribution. Relevant source documentation:
-- https://en.wikibooks.org/wiki/Wikibooks:Copyrights
-- https://www.mediawiki.org/wiki/API:Search
-- https://www.mediawiki.org/wiki/API:Parsing_wikitext
-
-Retrieval has a 45-second overall deadline, 2 MiB response cap, no redirects and a one-hour in-memory cache capped at 100 curriculum/topic queries. Network/parser failures become warnings and use the approved generation fallback. The cache is not student-specific.
+The server downloads official catalogue links, reads searchable PDF pages with Poppler pdftotext and checks numbered items against each selected topic. Citations include the source URL, physical PDF page, and question number. ZIP papers use the first PDF member and name it in the citation. Source text remains subject to publisher terms. For supported case-based multiple-choice items, the question includes the shared passage and all four choices on the same page. Scans, images, incomplete cases and layout-dependent items may yield no usable questions. Source and network limits bound each worksheet search to ten documents and sixty seconds. A matching, unambiguous source scoring key may supply a solution; other missing answers use the existing reviewed generation workflow.
 
 Gemini generates exactly the missing slots. For a retrieved question with a missing answer or marking guidance, Gemini leaves the question field empty and CCP8 inserts the original wording and source. If Gemini returns different wording anyway, the worksheet keeps the original and flags the solution for teacher review. It receives curriculum context, selected topic needs and bounded approved reference scope. It must provide original self-contained questions, subject-appropriate solutions, marks and guidance, with an intended foundation/practice/challenge progression. It may ask students to draw diagrams; it does not produce image diagrams. Invalid IDs, incomplete items and duplicate questions are rejected. Generated answers and retrieved answers are separately labelled. Teacher review is essential; structural validation cannot prove correctness.
 

@@ -74,7 +74,7 @@ Current CCP8 source inventory. Generated dependencies/build outputs, private cre
 | Path | Purpose |
 |---|---|
 | `backend/src/services/learningService.ts` | Deterministic lesson/topic report from counted, readable criterion evidence. |
-| `backend/src/services/questionRetrievalService.ts` | Free fixed-origin Wikibooks search, bounded HTML extraction, source attribution and cache. |
+| `backend/src/services/questionRetrievalService.ts` | Board catalogue lookup, bounded PDF extraction and page-level citations. See boardCatalog.ts for board routing. |
 | `backend/src/services/worksheetService.ts` | 15-slot selection, single-call gap generation, validation and teacher review. |
 | `backend/src/controllers/worksheetController.ts` | Session-scoped worksheet jobs, approval and email endpoints. |
 | `backend/tests/learning-worksheet.test.cjs` | Metadata, exclusions, retrieval, quota-free complete sources, fallback and provenance tests. |

@@ -43,7 +43,7 @@ export default function LearningWorksheet({result,sessionId,rubric}:{result:Fina
         <td>{t.evidence.filter(e=>e.earned<e.available).map(e=><p key={e.criterion}><strong>{e.mistakeType}:</strong> {e.reason} (Q{e.question})</p>)}</td></tr>)}
     </tbody></table></div>
     <h4 className="h5">Personalised worksheet · 15 questions</h4>
-    <p>Free Wikibooks retrieval first; Gemini fills missing questions or solutions using additional API quota. Sources may not match your syllabus exactly: review every item. No paid search service is used.</p>
+    <p>Search official sources for the board, class, subject and topics in your answer key. Gemini fills missing questions or solutions using additional API quota. Review the cited paper and page before approval.</p>
     {!contextReady&&<p className="text-warning">Add SUBJECT, CLASS and BOARD to the key before approval to enable worksheets.</p>}
     <button className="btn btn-primary" disabled={busy||!contextReady||!selected.length||selected.length>15} onClick={generate}>Create 15-question worksheet</button>
     {selected.length>15&&<p>Select at most 15 topics.</p>}

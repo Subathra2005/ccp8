@@ -2,7 +2,7 @@ const {test}=require('node:test');const assert=require('node:assert/strict');
 const {parseTextKey}=require('../dist/services/textKeyService');
 const {validateRubric}=require('../dist/utils/rubric');
 const {buildLearningReport}=require('../dist/services/learningService');
-const {extractQuestions,retrieveQuestions}=require('../dist/services/questionRetrievalService');
+const {extractPaperQuestions,retrieveQuestions}=require('../dist/services/questionRetrievalService');
 const {createWorksheet,reviewWorksheet}=require('../dist/services/worksheetService');
 const key=`Exam
 SUBJECT: Science
@@ -22,7 +22,7 @@ END_RECORD: Q1`;
 const {rubric}=parseTextKey(key);
 const result=()=>({questions:[{questionNumber:'1',status:'partial',counted:true,manualReviewRequired:false,obtainedMarks:1,criteria:[{id:'Q1',maximumMarks:2,obtainedMarks:1,reason:'Missing points',mistakeType:'knowledge',learningNote:'Revise vitamin functions'}]}],warnings:[]});
 const topic=buildLearningReport(rubric,result()).topics[0];
-const candidate=(i,answer='Source answer')=>({candidateId:`s${i}`,topicId:topic.id,lesson:topic.lesson,subtopic:topic.subtopic,question:`Explain vitamin function number ${i}?`,answer,markingGuidance:answer?'Expected points':'',marks:1,difficulty:'practice',origin:'retrieved',answerOrigin:answer?'source':'generated',source:{title:'Nutrition exercise',url:'https://en.wikibooks.org/wiki/Nutrition',license:'CC BY-SA 4.0'}});
+const candidate=(i,answer='Source answer')=>({candidateId:`s${i}`,topicId:topic.id,lesson:topic.lesson,subtopic:topic.subtopic,question:`Explain vitamin function number ${i}?`,answer,markingGuidance:answer?'Expected points':'',marks:1,difficulty:'practice',origin:'retrieved',answerOrigin:answer?'source':'generated',source:{title:'Nutrition exercise',url:'https://cbseacademic.nic.in/example.pdf',license:'Source publisher terms apply'}});
 test('key metadata preserves criterion mappings and rejects undeclared lessons',()=>{
  assert.equal(rubric.classLevel,'8');assert.equal(rubric.questions[0].criteria[0].subtopic,'Vitamins');
  const invalid=structuredClone(rubric);invalid.questions[0].criteria[0].lesson='Other';assert.throws(()=>validateRubric(invalid,0),/not in/);
@@ -33,13 +33,25 @@ test('topic report uses locked metadata and valid counted evidence only',()=>{
  for(const patch of [{counted:false},{counted:null},{obtainedMarks:null},{manualReviewRequired:true},{status:'unanswered'},{status:'unreadable'}]){const d=result();Object.assign(d.questions[0],patch);assert.equal(buildLearningReport(rubric,d).topics.length,0);}
  const d=result();d.questions[0].criteria[0].obtainedMarks=2;assert.equal(buildLearningReport(rubric,d).topics[0].needsPractice,false);
 });
-test('retrieval extracts self-contained questions and source answers; rejects missing figures and HTML',()=>{
- const html='<script>secret()</script><p>When vitamins are consumed, the following description is expressed as</p><ol><li>Explain the role of vitamins in a healthy diet? Answer: Vitamins support normal body functions.</li><li>Calculate vitamins from the figure below?</li><li><img src="x">Explain vitamin structure?</li></ol><dl><dt>Why are vitamins needed for good health?</dt><dd>They support growth and metabolism.</dd></dl>';
- const qs=extractQuestions(html,'Nutrition Vitamins','https://en.wikibooks.org/wiki/Nutrition',topic);assert.equal(qs.length,2);assert.ok(qs.every(q=>q.answer&&!q.question.includes('<')));assert.ok(qs.every(q=>q.source.license.includes('CC BY-SA')));
+test('official PDF questions retain page and number and exclude unrelated or dependent items',()=>{
+ const paper={title:'CBSE paper',url:'https://cbseacademic.nic.in/test.pdf'};
+ const text='Cover\f1. Explain why vitamins are needed for growth?\n\n2. Describe vitamins in the figure above.\n\n3. Explain how heat transfers through metals.';
+ const found=extractPaperQuestions(text,paper,topic);
+ assert.equal(found.length,1);assert.match(found[0].source.title,/PDF p. 2 · Q1/);
+ assert.equal(found[0].source.url,paper.url+'#page=2');
 });
-test('free retrieval uses only fixed wiki API and curriculum terms, not student evidence',async()=>{
- const urls=[];const retrieval=await retrieveQuestions({...rubric,subject:'Unique test'},[{...topic,evidence:[{reason:'PRIVATE_STUDENT_TEXT'}]}],async url=>{urls.push(String(url));const u=new URL(url);assert.equal(u.hostname,'en.wikibooks.org');assert.ok(!String(url).includes('PRIVATE_STUDENT_TEXT'));return new Response(JSON.stringify(u.searchParams.get('action')==='query'?{query:{search:[{pageid:12,title:'Vitamins'}]}}:{parse:{revid:123,text:'<p>Explain how vitamins help the body? Answer: They support normal functions.</p>'}}));});
- assert.equal(urls.length,2);assert.equal(retrieval.questions.length,1);assert.ok(retrieval.questions[0].source.url.includes('oldid=123'));
+test('board lookup scopes paper links to class, subject, source host and state',async()=>{
+ const {boardIndexes,papersIn}=require('../dist/services/boardCatalog');
+ const index=boardIndexes(rubric).find(i=>i.kind==='assessment');
+ const html='<a href="correct.pdf">Science Class 8</a><a href="wrong.pdf">Science Class 9</a><a href="wrong2.pdf">Maths Class 8</a><a href="https://example.org/wrong3.pdf">Science Class 8</a>';
+ assert.deepEqual(papersIn(index,html,rubric,[topic]).map(p=>p.url),['https://cbseacademic.nic.in/cbe/correct.pdf']);
+ const tn={...rubric,board:'Tamil Nadu',language:'English'};
+ const catalogue=boardIndexes(tn).find(i=>i.kind==='scert');
+ const book={class_id:8,subject:'Science',medium_name:'English',book_path:'https://d21mc000xink7q.cloudfront.net/scert/textbook/book.pdf'};
+ const books={result:[book,{...book,medium_name:'Tamil'},{...book,class_id:9}]};
+ assert.equal(papersIn(catalogue,JSON.stringify(books),tn,[topic]).length,1);
+ const unknown=await retrieveQuestions({...rubric,board:'Other state'},[topic],()=>{throw Error('unexpected network call')});
+ assert.equal(unknown.questions.length,0);assert.match(unknown.warnings[0],/No official/);
 });
 test('15 complete retrieved items require no Gemini call',async()=>{
  let calls=0;const w=await createWorksheet(rubric,[topic],()=>{},{retrieve:async()=>({questions:Array.from({length:15},(_,i)=>candidate(i)),warnings:[]}),generate:async()=>{calls++;throw new Error('Must not call');}});
@@ -83,4 +95,22 @@ test('fallback failure rejects incomplete results, duplicate IDs and absent new 
    }))}})
   }),/No (partial )?worksheet accepted\./);
  }
+});
+test('case bank includes shared text and rejects incomplete choice sets',()=>{
+ const paper={title:'CBSE case bank',url:'https://cbseacademic.nic.in/example.pdf'};
+ const passage='The patient described her diet during the visit.';
+ const page=['Read the following text and answer the following questions on the basis of the same:',passage,'Q.1 Which vitamins are involved?','(A) Alpha','(B) Beta','(C) Gamma','(D) Delta','Q.2 Which vitamins are missing?','(A) One','(B) Two'].join('\n');
+ const results=extractPaperQuestions(page,paper,topic);
+ assert.equal(results.length,1);assert.ok(results[0].question.startsWith(passage));assert.ok(results[0].question.endsWith('(D) Delta'));
+});
+test('senior secondary catalogues distinguish XI exemplars from XII banks and papers',()=>{
+ const {boardIndexes,papersIn}=require('../dist/services/boardCatalog');
+ const xi={...rubric,classLevel:'XI',subject:'Mathematics'};
+ const indexes=boardIndexes(xi);
+ assert.ok(!indexes.some(i=>i.kind==='bank'||i.kind==='previous'));
+ const html='<a href="/pdf/publication/exemplarproblem/classXI/mathematics/unit.pdf">Sets</a><a href="/pdf/publication/exemplarproblem/classXII/mathematics/unit.pdf">Sets</a>';
+ const found=papersIn(indexes.find(i=>i.kind==='exemplar'),html,xi,[{lesson:'Sets',subtopic:'Union'}]);
+ assert.equal(found.length,1);assert.match(found[0].url,/classXI\//);
+ const xii=boardIndexes({...xi,classLevel:'12'});
+ assert.ok(['bank','sample','previous'].every(kind=>xii.some(index=>index.kind===kind)));
 });

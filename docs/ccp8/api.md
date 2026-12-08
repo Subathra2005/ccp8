@@ -17,7 +17,7 @@ Base URL defaults to `http://localhost:5001/api`. All grading and worksheet rout
 | POST | `/api/schemes/:id/worksheets` | JSON `{evaluationId,topicIds}` | 202 `{success:true,jobId}`; poll for `{worksheet}` |
 | POST | `/api/schemes/:id/worksheets/:worksheetId/approve` | JSON `{questions,confirmed:true}` | Reviewed worksheet JSON |
 | POST | `/api/schemes/:id/worksheets/:worksheetId/email` | JSON `{recipient,reviewId}` | 200 `{success:true}` after SMTP accepts the worksheet |
-| GET (outbound) | `https://en.wikibooks.org/w/api.php` | Curriculum search/page parse | Public question candidates; no student data |
+| GET (outbound) | Official board catalogues and linked papers | Class/subject selection and local PDF extraction | Cited questions |
 | POST (outbound, default) | `https://generativelanguage.googleapis.com/v1beta/interactions` | PDF plus locked rubric for grading; text tasks for worksheet gaps; JSON schema | Completed structured assessment |
 
 No fixed answer-key file, durable history, score-edit endpoint or separate provider upload exists. Worksheet approval is separate from grading. Framework CORS/preflight, GET-associated HEAD and default 404 are not custom application routes.

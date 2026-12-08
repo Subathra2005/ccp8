@@ -11,15 +11,13 @@ export function mathHtml(text:string):string {
   }).join('');
 }
 export function worksheetDocument(worksheet:Worksheet,teacher:boolean):string {
-  const sources=[...new Map(worksheet.questions.filter(q=>q.source).map(q=>[q.source!.url,q.source!])).values()];
   return `<h1>${escape(worksheet.title)}${teacher?' — Teacher key':''}</h1>
     <p>${teacher?'Reviewed teaching copy':'Name: ____________________  Date: ____________'}</p>
     <p>15 questions · ${worksheet.questions.reduce((s,q)=>s+q.marks,0)} marks</p>
     ${teacher?'<p>Generated/adapted practice: verify alternative correct answers during marking.</p>':'<p>Answer all questions. Show working where appropriate.</p>'}
     ${worksheet.questions.map(q=>`<section class="question"><h2>${escape(q.id)}. ${escape(q.lesson)} — ${escape(q.subtopic)} (${q.marks} marks)</h2><div>${mathHtml(q.question)}</div>
       ${teacher?`<p><strong>Answer / expected points</strong></p><div>${mathHtml(q.answer)}</div><p><strong>Marking guidance</strong></p><div>${mathHtml(q.markingGuidance)}</div><p>${q.origin==='retrieved'?'Retrieved/adapted question':'AI-generated question'} · ${q.answerOrigin==='source'?'Source answer':'AI-generated answer'} · ${escape(q.difficulty)}${q.teacherEdited?" · Teacher edited":""}</p>`:'<div class="answer-space"></div>'}
-      ${q.source?`<p class="source">Source: ${escape(q.source.title)} — ${escape(q.source.url)} · ${escape(q.source.license)}</p>`:''}</section>`).join('')}
-    ${sources.length?'<footer><p>Retrieved/adapted material is attributed above and licensed CC BY-SA 4.0. Source links also provide access to contributor history.</p></footer>':''}`;
+      ${q.source?`<p class="source">Source: ${escape(q.source.title)} — ${escape(q.source.url)} · ${escape(q.source.license)}</p>`:''}</section>`).join('')}`;
 }
 export async function printWorksheet(worksheet:Worksheet,teacher:boolean) {
   if(!worksheet.reviewed)throw new Error('Approve the worksheet before printing.');
