@@ -1,3 +1,4 @@
+import teacherHistory from "./routes/teacherHistory";
 import studentRoutes from "./routes/studentRoutes";
 import {requireStudent} from "./services/authService";
 import "dotenv/config";
@@ -5,7 +6,7 @@ import express from "express";
 import cors from "cors";
 import { getGeminiModel } from "../lib/gemini.cjs";
 import evaluationRoutes from "./routes/evaluationRoutes";
-import { currentAccount, login, logout, requireTeacher } from "./services/authService";
+import { currentAccount, signup, login, logout, requireTeacher } from "./services/authService";
 
 const app = express();
 const frontendOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
@@ -15,7 +16,7 @@ app.use(
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   const origin = req.get("Origin");
-  if (req.method === "POST" && origin && origin !== frontendOrigin) {
+  if (req.method === "POST" && origin && origin !== frontendOrigin && origin !== req.protocol+"://"+req.get("host")) {
     return res.status(403).json({ message: "Request origin is not allowed." });
   }
   return next();
@@ -29,10 +30,12 @@ app.get("/api/health", (_req, res) =>
     model: getGeminiModel(),
   }),
 );
+app.post("/api/auth/signup", signup);
 app.post("/api/auth/login", login);
 app.get("/api/auth/session", currentAccount);
 app.post("/api/auth/logout", logout);
 app.use("/api/student",requireStudent,studentRoutes);
+app.use("/api/teacher",requireTeacher,teacherHistory);
 app.use("/api", requireTeacher, evaluationRoutes);
 app.use(
   (

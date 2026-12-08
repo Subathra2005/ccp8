@@ -2,7 +2,7 @@ import {assign} from "../services/studentStore";
 import {Request, Response} from 'express';
 import { normalizeEmail } from "../services/authService";
 import { MailUnavailable, sendWorksheetEmail } from "../services/worksheetMailService";
-import {enqueue, getSession} from '../services/jobStore';
+import {enqueue, getSession, saveSession} from '../services/jobStore';
 import {createWorksheet,reviewWorksheet,worksheetContext} from '../services/worksheetService';
 export function createWorksheetController(req:Request,res:Response) {
   let release:(()=>void)|undefined;
@@ -24,8 +24,8 @@ export function createWorksheetController(req:Request,res:Response) {
     const jobId=enqueue(res.locals.teacherEmail, 'Preparing a 15-question worksheet',async update=>{
       try {
         const worksheet=await createWorksheet(rubric,topics,update);
-        if(Object.keys(session.worksheets).length>=20)delete session.worksheets[Object.keys(session.worksheets)[0]];
-        session.worksheets[worksheet.id]=worksheet;
+        worksheet.evaluationId=evaluation.evaluationId;
+        session.worksheets[worksheet.id]=worksheet;saveSession(session);
         return {worksheet};
       } finally {session.busy=false;session.expires=Date.now()+2*60*60*1000;}
     });
@@ -41,7 +41,7 @@ export function approveWorksheetController(req:Request,res:Response) {
     const original=session.worksheets[String(req.params.worksheetId)];
     if(!original)throw new Error('Worksheet expired or not found.');
     const worksheet=reviewWorksheet(original,req.body?.questions,req.body?.confirmed);
-    session.worksheets[worksheet.id]=worksheet;
+    session.worksheets[worksheet.id]=worksheet;saveSession(session);
     return res.json({success:true,worksheet});
   } catch(error) {return res.status(400).json({success:false,message:error instanceof Error?error.message:'Invalid worksheet.'});}
 }
@@ -67,6 +67,7 @@ export async function emailWorksheetController(req: Request, res: Response) {
   try {
     await sendWorksheetEmail(worksheet, recipient);
     assign(recipient,worksheet);
+    (session.deliveries??=[]).push({worksheetId:worksheet.id,recipient,date:Date.now()});saveSession(session);
     return res.json({ success: true });
   } catch (error) {
     if (error instanceof MailUnavailable) {

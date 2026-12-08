@@ -1,6 +1,6 @@
 # HTTP contracts
 
-Base URL defaults to `http://localhost:5001/api`. All grading and worksheet routes require a teacher cookie. Session and job IDs are scoped to the teacher that created them.
+The frontend defaults to same-origin `/api`. All grading and worksheet routes require a teacher cookie. Session and job IDs are scoped to the teacher that created them.
 
 ## Complete endpoint inventory
 
@@ -24,17 +24,17 @@ No fixed answer-key file, durable history, score-edit endpoint or separate provi
 
 ## Authentication
 
-The configured account role must match the selected sign-in. Invalid credentials return 401 and repeated failures return 429. The browser includes cookies on API calls. Cookies expire after eight hours and server restart clears login sessions. Protected routes return 401 without a valid session and 403 for a student. A different teacher's job returns 404. POST requests with a browser Origin must match FRONTEND_ORIGIN.
+The configured account role must match the selected sign-in. Invalid credentials return 401 and repeated failures return 429. The browser includes cookies on API calls. Cookies expire after eight hours and persist across server restarts. Protected routes return 401 without a valid session and 403 for a student. A different teacher's job returns 404. POST requests with a browser Origin must match FRONTEND_ORIGIN.
 
 ## Upload and transport
 
 Keys accept .txt filenames with a 1 MiB server limit and UTF-8/content validation. Students use PDF MIME. Multer writes temporary files to the OS temp directory and limits each file to 10 MiB, limits ten files, two text fields, and 1 KiB per multipart field. Poppler subsequently checks PDF bytes (`%PDF-`) and 1–30 pages. Frontend and Gemini transport enforce the same 10 MiB limit. Upload size errors are 413; other Multer rejections are 400. The key is moved into its session directory; student files are deleted after processing.
 
-Backend JSON body limit is 512 KiB. Allow frontend origin via FRONTEND_ORIGIN (default `http://localhost:5173`). Frontend API base is VITE_API_BASE_URL (default `http://localhost:5001/api`). Let the multipart sender set Content-Type/boundary.
+Backend JSON body limit is 512 KiB. Allow frontend origin via FRONTEND_ORIGIN (default `http://localhost:5173`). Frontend API base is VITE_API_BASE_URL (default `/api`, forwarded by Vite during development). Let the multipart sender set Content-Type/boundary.
 
 ## Job lifecycle
 
-`status` is queued, running, completed or failed. Poll every two seconds. `message` describes the current stage/sheet. All model work goes through one process-wide sequential queue, with at most five pending/running jobs. Completed/failed jobs expire after two hours; active jobs do not expire mid-run. There is no durable database or cancellation endpoint.
+`status` is queued, running, completed or failed. Poll every two seconds. `message` describes the current stage/sheet. All model work goes through one process-wide sequential queue, with at most five pending/running jobs. SQLite retains completed jobs. Jobs interrupted by a restart report a failure.
 
 Completed extraction `data`:
 

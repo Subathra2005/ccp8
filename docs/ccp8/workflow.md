@@ -11,7 +11,7 @@ Follow the README for Node 22.12+, Poppler, teacher and student accounts, option
 5. Validate completed output, question IDs, criterion IDs, bounds and source pages. Preserve student steps, alternative-method assessment, final-answer/diagram assessment and per-criterion reasons.
 6. Code calculates question marks, best-N choices with stable key-order ties, and the fixed-total result. Missing, ambiguous, unreadable or review-required questions have null marks; any unresolved assessment withholds the total. Confirmed absent work can receive zero. Fractional marks, including quarter marks, remain supported.
 7. Return model, duration and usage with each successful sheet. Invalid sheets fail independently. Auth/billing/access/quota failures and timeouts stop remaining requests without retries or fallback; completed results remain available.
-8. Delete student uploads, expire idle key sessions/jobs after two hours. No durable history, teacher score-editing endpoint or resume after browser refresh. Worksheet content can be edited and approved separately. Abnormal termination can leave OS temporary files.
+8. Remove temporary processing files after grading. Teachers can reopen the SQLite archive in Saved teacher work.
 
 The prompt preserves the approved flexible policy: valid alternative methods, credit according to error location, no duplicated formula credit, valid Venn diagrams accepted, and full credit for an established correct uncrossed-out solution despite a later redundant copying slip. Model judgment still needs human verification.
 
@@ -43,4 +43,4 @@ Frontend npm test checks student/teacher print separation and escaped rendering;
 
 ## After grading
 
-Build a deterministic learning report from valid counted criterion awards plus the locked lesson/subtopic mappings. Use mistake classifications returned during the existing grading request. Store bounded evaluation/worksheet records in session memory. The separate worksheet action retrieves free public questions and makes one Gemini fallback call for gaps, then requires teacher review before student/key PDF printing or emailing the student worksheet. See [worksheets](worksheets.md) for the complete workflow and limitations.
+Build a deterministic learning report from valid counted criterion awards plus the locked lesson/subtopic mappings. Use mistake classifications returned during the existing grading request. Store teacher evaluations and worksheets in the owner-scoped SQLite archive. The separate worksheet action retrieves free public questions and makes one Gemini fallback call for gaps, then requires teacher review before student/key PDF printing or emailing the student worksheet. See [worksheets](worksheets.md) for the complete workflow and limitations.

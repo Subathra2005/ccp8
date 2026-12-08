@@ -57,12 +57,13 @@ async function testTeacherFlow(model) {
   const salt=randomBytes(16);
   return {email,role,passwordHash:`${salt.toString('hex')}:${scryptSync('test-password',salt,64).toString('hex')}`};
  });
- const child=spawn(process.execPath,['--require',preload,'dist/server.js'],{
+ const startServer=()=>spawn(process.execPath,['--require',preload,'dist/server.js'],{
   cwd:path.resolve(__dirname,'..'),
   env:{...process.env,STUDENT_DB:path.join(temporary,'test.sqlite'),PORT:String(port),GEMINI_API_KEY:'test-secret',GEMINI_MODEL:model,AUTH_ACCOUNTS:JSON.stringify(accounts),
    SMTP_HOST:'smtp.example.test',SMTP_PORT:'587',SMTP_USER:'mail-user',SMTP_PASSWORD:'mail-password',SMTP_FROM:'school@example.test'},
   stdio:'pipe'
  });
+ let child=startServer();
  let logs='';child.stderr.on('data',c=>logs+=c);const base=`http://127.0.0.1:${port}/api`;
  let cookie;
  const request=(pathname,options={},session=cookie)=>fetch(base+pathname,{
@@ -146,6 +147,22 @@ async function testTeacherFlow(model) {
   mode='duplicate';r=await batch();assert.equal(r.results[0].success,true);assert.equal(r.results[0].data.questions[0].obtainedMarks,null);assert.match(r.results[0].data.questions[0].reason,/Duplicate/);
   mode='unknown';r=await batch();assert.equal(r.results[0].data.totalMarks,null);assert.ok(r.results[0].data.warnings.some(w=>w.includes('99')));
   mode='quota';const before=calls;r=await batch(3);assert.equal(calls,before+1);assert.ok(r.results.every(x=>!x.success));assert.match(r.results[1].message,/batch stopped/);assert.ok(!JSON.stringify(r).includes('test-secret'));
+  if(model===models[0]){
+    const registration={email:'new@example.test',password:'test-password',role:'student'};
+    assert.equal((await jsonPost('/auth/signup',registration,'')).status,200);
+    const code=JSON.parse(await fs.readFile(sentMail,'utf8')).text.match(/\b\d{6}\b/)[0];
+    assert.equal((await jsonPost('/auth/signup',{...registration,code},'')).status,200);
+    const exit=new Promise(resolve=>child.once('exit',resolve));child.kill();await exit;
+    child=startServer();
+    for(let i=0;i<150;i++){try{if((await fetch(base+'/health')).ok)break;}catch{}await sleep(30);}
+    const archive=await request('/teacher/history/'+draft.sessionId).then(r=>r.json());
+    assert.ok(archive.results.length && archive.worksheets.length && archive.deliveries.length && archive.documents.length);
+    assert.equal(archive.worksheets[0].reviewed,true);
+    assert.equal((await request('/teacher/history/'+draft.sessionId,{},otherTeacher)).status,404);
+    assert.equal((await request('/teacher/documents/'+archive.documents[0].id,{},student)).status,403);
+    assert.equal((await request('/teacher/documents/'+archive.documents[0].id)).status,200);
+    assert.equal((await jsonPost('/auth/login',registration,'')).status,200);
+  }
   assert.equal((await request('/auth/logout',{method:'POST'})).status,200);
   assert.equal((await request('/jobs/'+jobId)).status,401);
  } finally {if(child.exitCode===null&&child.signalCode===null){child.kill();await new Promise(r=>child.once('exit',r));}await new Promise(r=>mock.close(r));await fs.rm(temporary,{recursive:true,force:true});}

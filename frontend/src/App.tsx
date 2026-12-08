@@ -11,6 +11,8 @@ export default function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const [role, setRole] = useState<Role | null>(null);
   const [checking, setChecking] = useState(true);
+  const [register,setRegister]=useState(false);
+  const [verify,setVerify]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -24,7 +26,7 @@ export default function App() {
     window.addEventListener("ccp8:session-expired", expired);
     api<Session>("/auth/session")
       .then(({ account }) => { if (active) setAccount(account); })
-      .catch(() => { if (active) setError("Could not check your session. Try signing in."); })
+      .catch(e => { if (active) setError(e instanceof Error ? e.message : "Could not check your session."); })
       .finally(() => { if (active) setChecking(false); });
     return () => {
       active = false;
@@ -38,12 +40,13 @@ export default function App() {
     setBusy(true);
     setError("");
     try {
-      const { account } = await api<Session>("/auth/login", {
+      const reply = await api<Session & {verification?:boolean}>(register?"/auth/signup":"/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role, email: form.get("email"), password: form.get("password") }),
+        body: JSON.stringify({ role, code:form.get("code"), email: form.get("email"), password: form.get("password") }),
       });
-      setAccount(account);
+      if(reply.verification){setVerify(true);return;}
+      setAccount(reply.account);setRegister(false);setVerify(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not sign in.");
     } finally {
@@ -88,19 +91,21 @@ export default function App() {
         <main className="container py-5" style={{ maxWidth: 480 }}>
           <section className="card shadow-sm">
             <div className="card-body p-4">
-              <h1 className="h3 mb-4">{role === "teacher" ? "Teacher sign-in" : role === "student" ? "Student sign-in" : "Sign in"}</h1>
+              <h1 className="h3 mb-4">{register && role ? "Create "+role+" account" : role === "teacher" ? "Teacher sign-in" : role === "student" ? "Student sign-in" : "Sign in"}</h1>
               {role ? (
                 <form key={role} onSubmit={signIn}>
                   <label className="form-label" htmlFor="login-email">Email</label>
                   <input className="form-control mb-3" id="login-email" name="email" type="email" autoComplete="username" required disabled={busy} />
                   <label className="form-label" htmlFor="login-password">Password</label>
-                  <input className="form-control mb-4" id="login-password" name="password" type="password" autoComplete="current-password" required maxLength={256} disabled={busy} />
+                  <input className="form-control mb-4" id="login-password" name="password" type="password" autoComplete={register?"new-password":"current-password"} minLength={register?8:1} required maxLength={256} disabled={busy} />
+                  {verify && <label>Email verification code<input name="code" required className="form-control" inputMode="numeric" autoComplete="one-time-code"/></label>}
                   <div className="d-flex flex-wrap gap-2">
-                    <button className="btn btn-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-                    <button className="btn btn-outline-secondary" type="button" disabled={busy} onClick={() => { setRole(null); setError(""); }}>
+                    <button className="btn btn-primary" disabled={busy}>{busy ? "Please wait…" : register ? verify?"Verify and sign in":"Email verification code":"Sign in"}</button>
+                    <button className="btn btn-outline-secondary" type="button" disabled={busy} onClick={() => { setRole(null); setRegister(false);setVerify(false); setError(""); }}>
                       Change role
                     </button>
                   </div>
+                  <button className="btn btn-link" type="button" disabled={busy} onClick={()=>{setRegister(!register);setVerify(false);setError("");}}>{register?"Already registered? Sign in":"Create an account"}</button>
                 </form>
               ) : (
                 <div className="d-grid gap-2">

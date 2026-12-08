@@ -4,7 +4,7 @@ import type {FinalEvaluation,Rubric,Worksheet} from '../types/evaluation';
 import WorksheetEmail from './WorksheetEmail';
 import {mathHtml,printWorksheet} from '../utils/worksheetPrint';
 import 'katex/dist/katex.min.css';
-export default function LearningWorksheet({result,sessionId,rubric}:{result:FinalEvaluation;sessionId:string;rubric:Rubric}) {
+export default function LearningWorksheet({result,sessionId,rubric,saved=[]}:{saved?:Worksheet[];result:FinalEvaluation;sessionId:string;rubric:Rubric}) {
   const report=result.learningReport;
   const [selected,setSelected]=useState<string[]>(report?.topics.filter(t=>t.needsPractice).slice(0,15).map(t=>t.id)||[]);
   const [worksheet,setWorksheet]=useState<Worksheet|null>(null);
@@ -50,6 +50,7 @@ export default function LearningWorksheet({result,sessionId,rubric}:{result:Fina
         <td>{t.questionCount} question(s): {[...new Set(t.evidence.map(e=>e.question))].join(', ')}</td><td>{t.earned} / {t.available}</td>
         <td>{t.evidence.filter(e=>e.earned<e.available).map(e=><p key={e.criterion}><strong>{e.mistakeType}:</strong> {e.reason} (Q{e.question})</p>)}</td></tr>)}
     </tbody></table></div>
+    {saved.length>0&&<label className="d-block">Saved worksheets<select className="form-select" disabled={busy} value={saved.some(w=>w.id===worksheet?.id)?worksheet?.id:""} onChange={e=>{const w=saved.find(w=>w.id===e.target.value);if(w){setWorksheet(w);setEditor(JSON.stringify(w.questions,null,2));setConfirmed(w.reviewed);}}}><option value="">Choose a worksheet</option>{saved.map((w,i)=><option key={w.id} value={w.id}>{i+1}. {w.title} · {w.reviewed?'Approved':'Draft'}</option>)}</select></label>}
     <h4 className="h5">Personalised worksheet · 15 questions</h4>
     <p>Search official sources for the board, class, subject and topics in your answer key. Gemini fills missing questions or solutions using additional API quota. Review the cited paper and page before approval.</p>
     {!contextReady&&<p className="text-warning">Add SUBJECT, CLASS and BOARD to the key before approval to enable worksheets.</p>}

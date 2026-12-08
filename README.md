@@ -99,8 +99,6 @@ Use a `choiceGroups` entry such as `{"id":"or20","questionIds":["20.A","20.B"],"
 
 - Per file: PDF MIME and `%PDF-` header checks, Poppler parsing, 10 MiB, 1–30 pages. Password-protected/unreadable PDFs fail with a message. Upload limits also apply on the server.
 - Gemini uses a 10-minute timeout and a 24,576 output-token cap. No automatic retries or provider fallback. Truncated/invalid responses fail explicitly. Quota/auth/billing/model-access errors stop remaining sheets in the batch; completed results are preserved. Check usage before manually retrying a timeout.
-- Jobs and approved schemes live in memory. Restarting the backend loses them; there is no durable student history or resume-after-refresh UI.
-- Uploaded keys remain in an OS temporary directory for the session. Idle sessions/results expire after two hours. Student PDFs are removed after processing. Abnormal process termination can leave OS temporary files; these are not a durable storage feature.
 - Teacher marking sessions and jobs are scoped to the account that created them. Sign-in lasts up to eight hours. Restarting the backend signs everyone out.
 
 ## Checks
@@ -146,3 +144,11 @@ Each module has an MCQ test followed by a written summative test. A score of 60%
 Tests require a browser with fullscreen support on localhost or HTTPS. Leaving fullscreen or hiding the tab interrupts the attempt and locks that roadmap for four hours. A missing heartbeat for 90 seconds also triggers the lock, including a prolonged network interruption. The server enforces the deadline. Browser events cannot enforce device-wide exam supervision.
 
 Worksheets successfully emailed after this update appear under the matching student email. Students can view questions, download the approved PDF and upload their completed PDF for Gemini grading. Private student records persist in the local SQLite database at `backend/student-data/workspace.sqlite` when started from the backend directory. Set `STUDENT_DB` for another persistent storage path. Deploy one backend process per database.
+
+### Registration and teacher history
+
+Choose a role and **Create an account**. Enter your email and a password of at least eight characters, then enter the verification code sent using the backend SMTP settings. Existing accounts configured through `AUTH_ACCOUNTS` are imported at startup. Both roles use salted password hashes in the existing SQLite workspace database.
+
+Open **Saved teacher work** to reopen a key and its results, continue grading, review saved worksheets, download the original uploads, and see worksheet email deliveries. These files and records persist on disk and are private to the teacher. Back up the database to preserve them. Browser edits are saved when submitted. If the server stops during a job, reopen the saved work and retry interrupted processing.
+
+For local development, run the backend and frontend in separate terminals. The default frontend API path is `/api`; Vite forwards it to the backend port from `backend/.env` (5001 by default). If you previously set an absolute `VITE_API_BASE_URL` in `frontend/.env`, use `VITE_API_BASE_URL=/api` and restart Vite to use the proxy. Production deployments must route `/api` to Express or set the API URL explicitly.

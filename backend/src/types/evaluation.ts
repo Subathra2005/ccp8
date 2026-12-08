@@ -97,6 +97,7 @@ export interface WorksheetQuestion {
   source?: {title: string; url: string; license: string};
 }
 export interface Worksheet {
+  evaluationId?: string;
   id: string; title: string; questions: WorksheetQuestion[];
   warnings: string[]; generatedCount: number; generatedAnswerCount: number;
   usage: Record<string, unknown> | null; reviewed: boolean; reviewId?: string;

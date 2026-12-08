@@ -45,7 +45,7 @@ Gemini generates exactly the missing slots. For a retrieved question with a miss
 
 ## Storage and APIs
 
-Session memory retains up to 50 recent successful evaluations and 20 worksheets, expiring with the session. Restart loses them. This adds no database or durable history.
+Saved teacher work restores grading sessions, uploads, results, worksheets and email delivery records from SQLite after a restart.
 
 - POST `/api/schemes/:id/worksheets`: JSON `{evaluationId,topicIds}`. Requires locked rubric, valid stored evaluation, curriculum context, distinct selected topics and idle session. Returns 202 `{success:true,jobId}`. Poll the existing job endpoint; completed `data` is `{worksheet}`.
 - POST `/api/schemes/:id/worksheets/:worksheetId/approve`: JSON `{questions,confirmed:true}`. Validates exactly 15 unique IDs, nonempty question/answer/guidance, finite marks 0.5–20 and known difficulty; retains server-owned provenance. Returns `{success:true,worksheet}` with `reviewed:true` and a new `reviewId`.

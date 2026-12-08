@@ -1,6 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import {database} from "./database";
 import { randomUUID } from "node:crypto";
 import type { Worksheet } from "../types/evaluation";
 
@@ -53,20 +51,6 @@ export interface State {
   roads: Road[];
   results: Result[];
   worksheets: Record<string, Worksheet>;
-}
-let db: DatabaseSync;
-function database() {
-  if (!db) {
-    const file = resolve(
-      process.env.STUDENT_DB || "student-data/workspace.sqlite",
-    );
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    db = new DatabaseSync(file);
-    db.exec(
-      "CREATE TABLE IF NOT EXISTS students(email TEXT PRIMARY KEY, state TEXT NOT NULL)",
-    );
-  }
-  return db;
 }
 function load(email: string): State {
   const row = database()

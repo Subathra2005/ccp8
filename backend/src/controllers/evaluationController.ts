@@ -6,7 +6,7 @@ import { Request, Response } from "express";
 import fs from "node:fs/promises";
 import { inspectPdf } from "../services/pdfService";
 import {
-  createSession,
+  createSession, saveSession, saveDocument,
   enqueue,
   getSession,
   getJob,
@@ -23,7 +23,7 @@ export async function extractController(req: Request, res: Response) {
   try {
     const draft = parseTextKey(await fs.readFile(file.path, "utf8"));
     const pages = 0;
-    session = await createSession(file.path, pages, res.locals.teacherEmail);
+    session = await createSession(file.path, pages, res.locals.teacherEmail,file.originalname);
     const current = session;
     const jobId = enqueue(res.locals.teacherEmail, "Reading teacher answer key", async (update) => {
       try {
@@ -37,6 +37,7 @@ export async function extractController(req: Request, res: Response) {
             error instanceof Error ? error.message : "Invalid scheme.",
           );
         }
+        current.draft={rubric:draft.rubric,warnings};saveSession(current);
         return { sessionId: current.id, ...draft, warnings, evidence };
       } finally {
         current.busy = false;
@@ -77,6 +78,7 @@ export function approveController(req: Request, res: Response) {
     session.rubric = JSON.parse(
       JSON.stringify(validateRubric(req.body.rubric, session.pages)),
     );
+    saveSession(session);
     return res.json({
       success: true,
       sessionId: session.id,
@@ -108,11 +110,12 @@ export async function evaluateController(req: Request, res: Response) {
       session.busy = false;
     };
     const rubric = session.rubric;
-    // Copy uploads into the session directory; retain no student file after its result.
+    // Keep the archive in SQLite and remove temporary grading files after processing.
     for (const file of files) {
       const target = `${session.directory}/sheet-${file.filename}.pdf`;
       await fs.rename(file.path, target);
       file.path = target;
+      saveDocument(session,file.originalname,await fs.readFile(target));
     }
     session.busy = true;
     let jobId: string;
@@ -133,8 +136,9 @@ export async function evaluateController(req: Request, res: Response) {
                 message => update(`Sheet ${i + 1}/${files.length}: ${message}`));
               data.evaluationId = randomUUID();
               data.learningReport = buildLearningReport(rubric, data);
-              if(Object.keys(session.evaluations).length >= 50) delete session.evaluations[Object.keys(session.evaluations)[0]];
+
               session.evaluations[data.evaluationId] = data;
+              (session.filenames??={})[data.evaluationId]=file.originalname;saveSession(session);
               results.push({
                 filename: file.originalname,
                 success: true,
@@ -152,6 +156,7 @@ export async function evaluateController(req: Request, res: Response) {
               await fs.rm(file.path, { force: true });
             }
           }
+          (session.batches??=[]).push(jobId);saveSession(session);
           return { results, rubric };
         } finally {
           session.busy = false;

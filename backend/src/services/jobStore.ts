@@ -1,3 +1,5 @@
+import { database } from "./database";
+import { mkdtempSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -10,6 +12,10 @@ export interface Session {
   keyFile: string;
   pages: number;
   rubric?: Rubric;
+  draft?: {rubric:Rubric;warnings:string[]};
+  batches?: string[];
+  filenames?:Record<string,string>;
+  deliveries?: {worksheetId:string;recipient:string;date:number}[];
   evaluations: Record<string, FinalEvaluation>;
   worksheets: Record<string, Worksheet>;
   expires: number;
@@ -28,7 +34,17 @@ const jobs = new Map<string, Job>();
 const TTL = 2 * 60 * 60 * 1000;
 let tail: Promise<void> = Promise.resolve();
 let pending = 0;
-export async function createSession(keyFile: string, pages: number, owner: string) {
+export function saveSession(s:Session){
+  const {directory,keyFile,busy,...state}=s;
+  database().prepare("INSERT OR REPLACE INTO schemes VALUES (?,?,?,?)").run(s.id,s.owner,Date.now(),JSON.stringify(state));
+}
+export function saveDocument(s:Session,name:string,body:Buffer){
+  database().prepare("INSERT INTO documents VALUES (?,?,?,?)").run(randomUUID(),s.id,name,body);
+}
+function saveJob(j:Job){
+  database().prepare("INSERT OR REPLACE INTO teacher_jobs VALUES (?,?,?)").run(j.id,j.owner,JSON.stringify(j));
+}
+export async function createSession(keyFile: string, pages: number, owner: string, originalName:string) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ccp8-"));
   const session: Session = {
     id: randomUUID(),
@@ -46,13 +62,21 @@ export async function createSession(keyFile: string, pages: number, owner: strin
     await fs.rm(directory, { recursive: true, force: true });
     throw new Error("Could not retain answer key.");
   }
+  saveDocument(session,originalName,await fs.readFile(session.keyFile));
   sessions.set(session.id, session);
   return session;
 }
 export function getSession(id: string, owner: string) {
-  const session = sessions.get(id);
-  if (!session || session.owner !== owner || (!session.busy && session.expires < Date.now()))
-    throw new Error("Marking session expired. Upload the key again.");
+  let session = sessions.get(id);
+  if(!session){
+    const row=database().prepare("SELECT state FROM schemes WHERE id=? AND owner=?").get(id,owner);
+    if(row){
+      const directory=mkdtempSync(path.join(os.tmpdir(),"ccp8-"));
+      session={...JSON.parse(String(row.state)),directory,keyFile:path.join(directory,"key.txt"),busy:false} as Session;
+      sessions.set(id,session);
+    }
+  }
+  if(!session || session.owner!==owner)throw Error("Marking session unavailable.");
   session.expires = Date.now() + TTL;
   return session;
 }
@@ -73,6 +97,7 @@ export function enqueue(
     expires: Date.now() + TTL,
   };
   jobs.set(id, job);
+  saveJob(job);
   pending++;
   tail = tail.then(async () => {
     job.status = "running";
@@ -87,6 +112,7 @@ export function enqueue(
       job.message =
         error instanceof Error ? error.message : "Processing failed.";
     } finally {
+      saveJob(job);
       pending--;
       job.expires = Date.now() + TTL;
     }
@@ -94,12 +120,12 @@ export function enqueue(
   return id;
 }
 export function getJob(id: string, owner: string) {
-  const job = jobs.get(id);
-  if (
-    !job || job.owner !== owner ||
-    (["completed", "failed"].includes(job.status) && job.expires < Date.now())
-  )
-    return undefined;
+  const live=jobs.get(id);
+  if(live)return live.owner===owner?live:undefined;
+  const row=database().prepare("SELECT state FROM teacher_jobs WHERE id=? AND owner=?").get(id,owner);
+  if(!row)return;
+  const job=JSON.parse(String(row.state)) as Job;
+  if(["queued","running"].includes(job.status)){job.status="failed";job.message="Processing interrupted by server restart.";saveJob(job);}
   return job;
 }
 setInterval(() => {

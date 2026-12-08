@@ -3,8 +3,8 @@ import { useState } from "react";
 import FileUpload from "./components/FileUpload";
 import ScoreCard from "./components/ScoreCard";
 import QuestionResult from "./components/QuestionResult";
-import { api, waitForJob } from "./api";
-import type { Rubric, SheetResult } from "./types/evaluation";
+import { BASE, api, waitForJob } from "./api";
+import type { Rubric, SheetResult, Worksheet } from "./types/evaluation";
 interface Draft {
   sessionId: string;
   rubric: Rubric;
@@ -30,6 +30,14 @@ export default function TeacherWorkspace() {
       setLoading(false);
       setProgress("");
     }
+  }
+  const [history,setHistory]=useState<{id:string;title:string;updated:number}[]>([]);
+  type Saved={sessionId:string;draft:Draft;locked?:Rubric;results:SheetResult[];worksheets:Worksheet[];documents:{id:string;name:string}[];deliveries:{date:number;recipient:string}[]};
+  const [saved,setSaved]=useState<Saved|null>(null);
+  async function restore(id:string){
+    const data=await api<Saved>('/teacher/history/'+id);
+    setSaved(data);setDraft({...data.draft,sessionId:id});setEditor(JSON.stringify(data.locked||data.draft.rubric,null,2));
+    setLocked(data.locked||null);setResults(data.results);setConfirmed(false);
   }
   async function readKey(files: File[]) {
     await run(async () => {
@@ -84,6 +92,9 @@ export default function TeacherWorkspace() {
   }
   return (
     <main className="container py-4" style={{ maxWidth: 1100 }}>
+      <details className="mb-3" onToggle={e=>{if(e.currentTarget.open)run(async()=>setHistory(await api('/teacher/history')));}}><summary>Saved teacher work</summary>
+        {history.length===0&&<p>No saved answer keys.</p>}{history.map(h=><button className="btn btn-link" key={h.id} disabled={loading} onClick={()=>run(()=>restore(h.id))}>{h.title} · {new Date(h.updated).toLocaleString()}</button>)}</details>
+      {saved&&<details><summary>Stored files and worksheet deliveries</summary><ul>{saved.documents.map(d=><li key={d.id}><a href={BASE+'/teacher/documents/'+d.id}>{d.name}</a></li>)}{saved.deliveries.map((x,i)=><li key={i}>Sent to {x.recipient} · {new Date(x.date).toLocaleString()}</li>)}</ul></details>}
       <h1>One answer key. Multiple answer sheets.</h1>
       <p className="text-muted">
         Load a TXT key, check the marking scheme, then evaluate each
@@ -254,12 +265,12 @@ export default function TeacherWorkspace() {
         </div>
       )}
       {results.map((r, i) => (
-        <article key={i} className="mt-5">
+        <article key={draft?.sessionId+":"+i} className="mt-5">
           <h2>{r.filename}</h2>
           {r.success && r.data ? (
             <>
               <ScoreCard result={r.data} />
-              {locked && draft && <LearningWorksheet result={r.data} sessionId={draft.sessionId} rubric={locked}/>}
+              {locked && draft && <LearningWorksheet saved={saved?.worksheets.filter(w=>w.evaluationId===r.data?.evaluationId)} result={r.data} sessionId={draft.sessionId} rubric={locked}/>}
               {r.data.questions.map((q) => (
                 <QuestionResult key={q.questionNumber} question={q} />
               ))}
@@ -274,7 +285,7 @@ export default function TeacherWorkspace() {
           className="btn btn-outline-secondary mt-3"
           disabled={loading}
           onClick={() => {
-            setDraft(null);
+            setSaved(null);setDraft(null);
             setLocked(null);
             setResults([]);
             setError("");

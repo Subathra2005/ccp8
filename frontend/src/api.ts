@@ -1,6 +1,8 @@
-export const BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
+export const BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${BASE}${path}`, { ...options, credentials: "include" });
+  const offline = "Cannot reach the backend. Start npm run dev in backend and check its terminal for errors.";
+  const response = await fetch(`${BASE}${path}`, { ...options, credentials: "include" }).catch(()=>{throw Error(offline);});
+  if(!response.headers.get("content-type")?.includes("application/json"))throw Error(response.ok?"Unexpected API response. Check the frontend API address.":offline);
   if (response.status === 401 && path !== "/auth/login") {
     window.dispatchEvent(new Event("ccp8:session-expired"));
   }
