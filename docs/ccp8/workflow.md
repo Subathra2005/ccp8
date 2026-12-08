@@ -2,7 +2,7 @@
 
 ## Setup and active flow
 
-Follow the README for Node 22.12+, Poppler, teacher and student accounts, optional SMTP, and the backend Gemini key. Gemini is the only provider. The default is Hydrogen and backend startup can opt into Flash with `GEMINI_MODEL=gemini-3.8-flash`. The app uses one configured model per request. No Google SDK dependency is needed.
+Follow the README for Node 22.12+, Poppler, teacher and student accounts, optional SMTP, and the backend Gemini key. Gemini is the only provider. The default is Hydrogen. Set `GEMINI_MODEL` to `gemini-3.8-flash`, `gemini-3.6-flash` or `gemini-3.5-flash-lite` to compare a different model. The app uses one configured model per request. No Google SDK dependency is needed.
 
 1. Parse the structured TXT locally and return the draft with warnings.
 2. Teacher edits and approves answers, marks, split-ups and best-N choice policy. Validate and lock a deep copy.

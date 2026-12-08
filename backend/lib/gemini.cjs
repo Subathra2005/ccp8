@@ -1,9 +1,15 @@
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
+const SUPPORTED_MODELS = [
+  DEFAULT_MODEL,
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+];
 
 function getGeminiModel() {
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
-  if (model !== DEFAULT_MODEL && model !== 'gemini-3.8-flash') {
-    throw new Error('GEMINI_MODEL must be gemini-4-hydrogen or gemini-3.8-flash.');
+  if (!SUPPORTED_MODELS.includes(model)) {
+    throw new Error(`GEMINI_MODEL must be one of: ${SUPPORTED_MODELS.join(', ')}.`);
   }
   return model;
 }

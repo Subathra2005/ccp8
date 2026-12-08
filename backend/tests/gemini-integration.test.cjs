@@ -11,11 +11,15 @@ function pdf(){
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function freePort(){const s=http.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
-test('Teacher web flow preserves grading, protects jobs and emails approved worksheets', {timeout:30000}, async()=>{
+const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+for (const model of models) {
+ test(`Teacher web flow with ${model} preserves grading, protects jobs and emails approved worksheets`,
+  {timeout:30000}, () => testTeacherFlow(model));
+}
+async function testTeacherFlow(model) {
  const fs=require('node:fs/promises'); const os=require('node:os'); const path=require('node:path');
  const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'ccp8-test-'));
  let calls=0;let generatedCalls=0;let mode='valid';
- const model='gemini-3.8-flash';
  const mock=http.createServer(async(req,res)=>{
   if(req.url.startsWith('/wiki')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({query:{search:[]}}));return;}
   let body='';for await(const chunk of req)body+=chunk;
@@ -135,4 +139,4 @@ test('Teacher web flow preserves grading, protects jobs and emails approved work
   assert.equal((await request('/auth/logout',{method:'POST'})).status,200);
   assert.equal((await request('/jobs/'+jobId)).status,401);
  } finally {if(child.exitCode===null&&child.signalCode===null){child.kill();await new Promise(r=>child.once('exit',r));}await new Promise(r=>mock.close(r));await fs.rm(temporary,{recursive:true,force:true});}
-});
+}
