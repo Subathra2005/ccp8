@@ -1,10 +1,13 @@
+import pattern from '../../../backend/src/services/worksheetMathPattern.json';
 import katex from 'katex';
 import type { Worksheet } from '../types/evaluation';
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export function mathHtml(text:string):string {
-  return text.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g).map(piece=>{
-    if(piece.startsWith('$')&&piece.endsWith('$')) {
-      const block=piece.startsWith('$$');const expression=piece.slice(block?2:1,block?-2:-1);
+  return text.split(new RegExp(pattern,'g')).map((piece,index)=>{
+    if(index % 2 && /[a-zA-Z0-9\\$]/.test(piece) && /[\\$^_=<>|]|[a-z]\([a-z]\)/i.test(piece)) {
+      const block=piece.startsWith('$$')||piece.startsWith('\\[');
+      const trim=piece.startsWith('$$')||/^\\[([]/.test(piece)?2:piece.startsWith('$')?1:0;
+      const expression=trim?piece.slice(trim,-trim):piece;
       return katex.renderToString(expression,{displayMode:block,throwOnError:false,trust:false,strict:'ignore',maxExpand:500});
     }
     return escape(piece).replace(/\n/g,'<br>');

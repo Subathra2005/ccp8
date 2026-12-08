@@ -129,7 +129,8 @@ async function testTeacherFlow(model) {
   const message=JSON.parse(await fs.readFile(sentMail,'utf8'));
   assert.equal(message.to.address,sendBody.recipient);
   assert.equal((message.text.match(/Explain vitamin example/g)||[]).length,15);
-  assert.equal(message.attachments.length,15);
+  assert.equal(message.attachments.length,16);
+  assert.equal(Buffer.from(message.attachments.at(-1).content.data).subarray(0,5).toString(),"%PDF-");
   assert.match(message.html,/<img src="cid:equation-1.png@ccp8.worksheet"/);
   assert.deepEqual(message.attachments[0].content.data.slice(0,8),[137,80,78,71,13,10,26,10]);
   assert.doesNotMatch(message.html,/Teacher solution|One mark for explanation|student0\.pdf/);

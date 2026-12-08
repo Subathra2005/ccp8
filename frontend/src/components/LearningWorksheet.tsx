@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {api,waitForJob} from '../api';
 import type {FinalEvaluation,Rubric,Worksheet} from '../types/evaluation';
 import WorksheetEmail from './WorksheetEmail';
-import {printWorksheet} from '../utils/worksheetPrint';
+import {mathHtml,printWorksheet} from '../utils/worksheetPrint';
 import 'katex/dist/katex.min.css';
 export default function LearningWorksheet({result,sessionId,rubric}:{result:FinalEvaluation;sessionId:string;rubric:Rubric}) {
   const report=result.learningReport;
@@ -30,6 +30,14 @@ export default function LearningWorksheet({result,sessionId,rubric}:{result:Fina
       setWorksheet(data.worksheet);setEditor(JSON.stringify(data.worksheet.questions,null,2));
     }catch(e){setError(e instanceof Error?e.message:'Invalid worksheet.');}finally{setWorking(false);}
   }
+  let preview = worksheet?.questions;
+  try {
+    const edits = JSON.parse(editor);
+    if (worksheet && Array.isArray(edits) && edits.length === worksheet.questions.length &&
+        edits.every(q => q && ['question','answer','markingGuidance'].every(key => typeof q[key] === 'string'))) {
+      preview = worksheet.questions.map((q,i)=>({...q,question:edits[i].question,answer:edits[i].answer,markingGuidance:edits[i].markingGuidance,marks:Number(edits[i].marks)}));
+    } else preview = undefined;
+  } catch { preview = undefined; }
   async function print(teacher:boolean){try{await printWorksheet(worksheet!,teacher);}catch(e){setError(e instanceof Error?e.message:'Could not open print view.');}}
   return <section className="card mb-4"><div className="card-body p-4">
     <h3 className="h4">Lessons and topics to practise</h3>
@@ -52,10 +60,10 @@ export default function LearningWorksheet({result,sessionId,rubric}:{result:Fina
     {worksheet&&<div className="mt-4">
       <h4>{worksheet.title}</h4><p>{15-worksheet.generatedCount} retrieved questions · {worksheet.generatedCount} generated questions · {worksheet.generatedAnswerCount} generated answers</p>
       <ul>{worksheet.warnings.map(w=><li key={w}>{w}</li>)}</ul>
-      <ol>{worksheet.questions.map(q=><li key={q.id} className="mb-3"><strong>{q.lesson} / {q.subtopic} · {q.marks} marks · {q.difficulty}</strong><p className="evidence">{q.question}</p><details><summary>Teacher answer and marking guidance</summary><p className="evidence">{q.answer}</p><p className="evidence">{q.markingGuidance}</p></details>{q.source&&<a href={q.source.url} target="_blank" rel="noreferrer">{q.source.title} · {q.source.license}</a>}<p className="small">{q.origin} question · {q.answerOrigin} answer{q.teacherEdited ? " · Teacher edited" : ""}</p></li>)}</ol>
+      {!preview && <p role="alert">Finish the worksheet edits to preview and approve them.</p>}<ol>{preview?.map(q=><li key={q.id} className="mb-3"><strong>{q.lesson} / {q.subtopic} · {q.marks} marks · {q.difficulty}</strong><div className="evidence" dangerouslySetInnerHTML={{__html:mathHtml(q.question)}}/><details><summary>Teacher answer and marking guidance</summary><div className="evidence" dangerouslySetInnerHTML={{__html:mathHtml(q.answer)}}/><div className="evidence" dangerouslySetInnerHTML={{__html:mathHtml(q.markingGuidance)}}/></details>{q.source&&<a href={q.source.url} target="_blank" rel="noreferrer">{q.source.title} · {q.source.license}</a>}<p className="small">{q.origin} question · {q.answerOrigin} answer{q.teacherEdited ? " · Teacher edited" : ""}</p></li>)}</ol>
       <details><summary>Edit questions, solutions and marks (JSON)</summary><textarea className="form-control font-monospace mt-2" aria-label="Worksheet questions JSON" rows={20} value={editor} disabled={busy} onChange={e=>{setEditor(e.target.value);setConfirmed(false);setWorksheet({...worksheet,reviewed:false});}}/></details>
       <label className="d-block my-3"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> I checked the syllabus fit, all 15 questions, answers and marks.</label>
-      <button className="btn btn-success me-2" disabled={busy||!confirmed} onClick={approve}>Approve worksheet</button>
+      <button className="btn btn-success me-2" disabled={busy||!confirmed||!preview} onClick={approve}>Approve worksheet</button>
       <button className="btn btn-outline-primary me-2" disabled={!worksheet.reviewed||busy} onClick={()=>print(false)}>Student PDF</button>
       <button className="btn btn-outline-primary" disabled={!worksheet.reviewed||busy} onClick={()=>print(true)}>Teacher answer key PDF</button>
       <p className="small mt-2">PDF buttons open your browser’s print dialog. Choose “Save as PDF”. The student version contains no answers.</p>

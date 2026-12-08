@@ -11,6 +11,7 @@ export async function renderMailEquation(expression: string, display: boolean) {
   engine ??= Promise.resolve().then(() => require("@mathjax/src").init({
     loader: { load: ["input/tex-base", "[tex]/ams", "output/svg"] },
     tex: { packages: ["base", "ams"], maxBuffer: 4096, maxMacros: 500 },
+    output: { displayOverflow: "overflow", linebreaks: { inline: false } },
     svg: { fontCache: "none" },
   })).catch((error: unknown) => {
     engine = undefined;
