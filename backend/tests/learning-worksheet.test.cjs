@@ -48,12 +48,39 @@ test('15 complete retrieved items require no Gemini call',async()=>{
 test('fallback fills only missing questions/answers in one call; provenance stays server-owned',async()=>{
  let calls=0;const w=await createWorksheet(rubric,[topic],()=>{},{retrieve:async()=>({questions:[candidate(1),candidate(2,'')],warnings:['Limited coverage']}),generate:async({input,responseSchema})=>{
  calls++;assert.equal(input.length,1);const ids=responseSchema.properties.questions.items.properties.id.enum;assert.equal(ids.length,14);
- return {usage:{total_tokens:20},result:{questions:ids.map(id=>({id,question:id==='2'?candidate(2).question:`Describe a new vitamin example ${id}?`,answer:'Generated answer',markingGuidance:'One mark for correct explanation.',marks:1,difficulty:'practice'}))}};
+ assert.match(input[0].text,/set your question field to an empty string/);
+ return {usage:{total_tokens:20},result:{questions:ids.map(id=>({id,question:id==='2'?'A paraphrase of the retrieved question?':`Describe a new vitamin example ${id}?`,answer:'Generated answer',markingGuidance:'One mark for correct explanation.',marks:1,difficulty:'practice'}))}};
  }});
  assert.equal(calls,1);assert.equal(w.generatedCount,13);assert.equal(w.generatedAnswerCount,14);assert.equal(w.questions[1].origin,'retrieved');assert.equal(w.questions[1].answerOrigin,'generated');assert.equal(w.questions[0].answerOrigin,'source');
+ assert.equal(w.questions[1].question,candidate(2).question);
+ assert.equal(w.questions[1].source.url,candidate(2).source.url);
+ assert.match(w.warnings.join(' '),/reworded retrieved questions 2.*solutions answer the originals/);
  const edits=structuredClone(w.questions);edits[0].question='Teacher revised question?';edits[0].source={url:'https://evil.test'};
  const reviewed=reviewWorksheet(w,edits,true);assert.equal(reviewed.reviewed,true);assert.equal(reviewed.questions[0].source.url,w.questions[0].source.url);assert.throws(()=>reviewWorksheet(w,edits,false));
 });
-test('fallback failure never returns partial worksheet; invalid IDs and changed source questions rejected',async()=>{
- for(const mode of ['missing','duplicate','changed'])await assert.rejects(createWorksheet(rubric,[topic],()=>{},{retrieve:async()=>({questions:[candidate(1,'')],warnings:[]}),generate:async()=>({usage:null,result:{questions:mode==='missing'?[]:Array.from({length:15},(_,i)=>({id:mode==='duplicate'?'1':String(i+1),question:`Changed question ${i}`,answer:'Answer',markingGuidance:'One mark',marks:1,difficulty:'practice'}))}})}));
+test('answer-only generation accepts an empty question field for retrieved items', async () => {
+ const candidates=Array.from({length:15},(_,i)=>candidate(i,i===0?'':'Source answer'));
+ const worksheet=await createWorksheet(rubric,[topic],()=>{},{
+  retrieve:async()=>({questions:candidates,warnings:[]}),
+  generate:async()=>({usage:null,result:{questions:[
+   {id:'1',question:'',answer:'Generated answer',markingGuidance:'One mark',marks:1,difficulty:'practice'}
+  ]}})
+ });
+ assert.equal(worksheet.questions[0].question,candidates[0].question);
+ assert.equal(worksheet.questions[0].answer,'Generated answer');
+ assert.equal(worksheet.generatedCount,0);
+ assert.equal(worksheet.generatedAnswerCount,1);
+ assert.equal(worksheet.reviewed,false);
+ assert.doesNotMatch(worksheet.warnings.join(' '),/reworded retrieved questions/);
+});
+test('fallback failure rejects incomplete results, duplicate IDs and absent new questions',async()=>{
+ for(const mode of ['missing','duplicate','no new question']){
+  await assert.rejects(createWorksheet(rubric,[topic],()=>{},{
+   retrieve:async()=>({questions:[candidate(1,'')],warnings:[]}),
+   generate:async()=>({usage:null,result:{questions:mode==='missing'?[]:Array.from({length:15},(_,i)=>({
+    id:mode==='duplicate'?'1':String(i+1),question:mode==='no new question'&&i===1?'':`Practice question ${i}?`,
+    answer:'Answer',markingGuidance:'One mark',marks:1,difficulty:'practice'
+   }))}})
+  }),/No (partial )?worksheet accepted\./);
+ }
 });
