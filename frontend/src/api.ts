@@ -1,3 +1,4 @@
+import {serviceMessage} from "./utils/serviceMessage";
 export const BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const offline = "Cannot reach the backend. Start npm run dev in backend and check its terminal for errors.";
@@ -7,7 +8,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     window.dispatchEvent(new Event("ccp8:session-expired"));
   }
   const data = await response.json();
-  if (!response.ok) throw new Error(data.message || "Request failed.");
+  if (!response.ok) throw new Error(serviceMessage(data.message || "Request failed."));
   return data as T;
 }
 export async function waitForJob<T>(
@@ -18,9 +19,9 @@ export async function waitForJob<T>(
     const job = await api<{ status: string; message: string; data: T }>(
       `/jobs/${id}`,
     );
-    onProgress(`${job.status === "queued" ? "Waiting: " : ""}${job.message}`);
+    onProgress(`${job.status === "queued" ? "Waiting: " : ""}${serviceMessage(job.message)}`);
     if (job.status === "completed") return job.data;
-    if (job.status === "failed") throw new Error(job.message);
+    if (job.status === "failed") throw new Error(serviceMessage(job.message));
     await new Promise((resolve) => setTimeout(resolve, 2000));
   }
 }

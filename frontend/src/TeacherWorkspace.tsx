@@ -1,3 +1,4 @@
+import {serviceMessage} from "./utils/serviceMessage";
 import LearningWorksheet from './components/LearningWorksheet';
 import { useState } from "react";
 import FileUpload from "./components/FileUpload";
@@ -127,7 +128,7 @@ export default function TeacherWorkspace() {
                 <strong>Resolve extraction warnings before approval</strong>
                 <ul>
                   {draft.warnings.map((w, i) => (
-                    <li key={i}>{w}</li>
+                    <li key={i}>{serviceMessage(w)}</li>
                   ))}
                 </ul>
               </div>
@@ -276,7 +277,7 @@ export default function TeacherWorkspace() {
               ))}
             </>
           ) : (
-            <div className="alert alert-danger">{r.message}</div>
+            <div className="alert alert-danger">{serviceMessage(r.message || "Evaluation failed.")}</div>
           )}
         </article>
       ))}

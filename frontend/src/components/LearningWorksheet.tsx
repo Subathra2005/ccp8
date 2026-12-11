@@ -1,3 +1,4 @@
+import {serviceMessage} from "../utils/serviceMessage";
 import {useState} from 'react';
 import {api,waitForJob} from '../api';
 import type {FinalEvaluation,Rubric,Worksheet} from '../types/evaluation';
@@ -42,7 +43,7 @@ export default function LearningWorksheet({result,sessionId,rubric,saved=[]}:{sa
   return <section className="card mb-4"><div className="card-body p-4">
     <h3 className="h4">Lessons and topics to practise</h3>
     <p>Based on assessed work, not a diagnosis of ability. A single question is limited evidence. Calculation slips are shown separately from conceptual gaps.</p>
-    {report.warnings.length>0&&<ul>{report.warnings.map(w=><li key={w}>{w}</li>)}</ul>}
+    {report.warnings.length>0&&<ul>{report.warnings.map(w=><li key={w}>{serviceMessage(w)}</li>)}</ul>}
     {!report.topics.length&&<p>Add LESSON and SUBTOPIC to your key records and evaluate again to enable topic reports.</p>}
     <div className="table-responsive"><table className="table"><thead><tr><th>Select</th><th>Lesson / subtopic</th><th>Evidence</th><th>Marks</th><th>Practice focus</th></tr></thead><tbody>
       {report.topics.map(t=><tr key={t.id}><td><input type="checkbox" aria-label={`Practise ${t.lesson}: ${t.subtopic}`} disabled={busy} checked={selected.includes(t.id)} onChange={e=>setSelected(e.target.checked?[...selected,t.id]:selected.filter(id=>id!==t.id))}/></td>
@@ -52,7 +53,7 @@ export default function LearningWorksheet({result,sessionId,rubric,saved=[]}:{sa
     </tbody></table></div>
     {saved.length>0&&<label className="d-block">Saved worksheets<select className="form-select" disabled={busy} value={saved.some(w=>w.id===worksheet?.id)?worksheet?.id:""} onChange={e=>{const w=saved.find(w=>w.id===e.target.value);if(w){setWorksheet(w);setEditor(JSON.stringify(w.questions,null,2));setConfirmed(w.reviewed);}}}><option value="">Choose a worksheet</option>{saved.map((w,i)=><option key={w.id} value={w.id}>{i+1}. {w.title} · {w.reviewed?'Approved':'Draft'}</option>)}</select></label>}
     <h4 className="h5">Personalised worksheet · 15 questions</h4>
-    <p>Search official sources for the board, class, subject and topics in your answer key. Gemini fills missing questions or solutions using additional API quota. Review the cited paper and page before approval.</p>
+    <p>Search official sources for the board, class, subject and topics in your answer key. The worksheet generator fills missing questions or solutions using additional API quota. Review the cited paper and page before approval.</p>
     {!contextReady&&<p className="text-warning">Add SUBJECT, CLASS and BOARD to the key before approval to enable worksheets.</p>}
     <button className="btn btn-primary" disabled={busy||!contextReady||!selected.length||selected.length>15} onClick={generate}>Create 15-question worksheet</button>
     {selected.length>15&&<p>Select at most 15 topics.</p>}
@@ -60,7 +61,7 @@ export default function LearningWorksheet({result,sessionId,rubric,saved=[]}:{sa
     {error&&<p role="alert" className="alert alert-danger mt-3">{error}</p>}
     {worksheet&&<div className="mt-4">
       <h4>{worksheet.title}</h4><p>{15-worksheet.generatedCount} retrieved questions · {worksheet.generatedCount} generated questions · {worksheet.generatedAnswerCount} generated answers</p>
-      <ul>{worksheet.warnings.map(w=><li key={w}>{w}</li>)}</ul>
+      <ul>{worksheet.warnings.map(w=><li key={w}>{serviceMessage(w)}</li>)}</ul>
       {!preview && <p role="alert">Finish the worksheet edits to preview and approve them.</p>}<ol>{preview?.map(q=><li key={q.id} className="mb-3"><strong>{q.lesson} / {q.subtopic} · {q.marks} marks · {q.difficulty}</strong><div className="evidence" dangerouslySetInnerHTML={{__html:mathHtml(q.question)}}/><details><summary>Teacher answer and marking guidance</summary><div className="evidence" dangerouslySetInnerHTML={{__html:mathHtml(q.answer)}}/><div className="evidence" dangerouslySetInnerHTML={{__html:mathHtml(q.markingGuidance)}}/></details>{q.source&&<a href={q.source.url} target="_blank" rel="noreferrer">{q.source.title} · {q.source.license}</a>}<p className="small">{q.origin} question · {q.answerOrigin} answer{q.teacherEdited ? " · Teacher edited" : ""}</p></li>)}</ol>
       <details><summary>Edit questions, solutions and marks (JSON)</summary><textarea className="form-control font-monospace mt-2" aria-label="Worksheet questions JSON" rows={20} value={editor} disabled={busy} onChange={e=>{setEditor(e.target.value);setConfirmed(false);setWorksheet({...worksheet,reviewed:false});}}/></details>
       <label className="d-block my-3"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> I checked the syllabus fit, all 15 questions, answers and marks.</label>

@@ -1,3 +1,4 @@
+import {serviceMessage} from "../utils/serviceMessage";
 import type { FinalEvaluation } from "../types/evaluation";
 export default function ScoreCard({ result }: { result: FinalEvaluation }) {
   return (
@@ -7,7 +8,7 @@ export default function ScoreCard({ result }: { result: FinalEvaluation }) {
           Total: {result.totalMarks === null ? "Pending review" : result.totalMarks} / {result.maximumMarks}
         </h3>
         <p>{result.percentage === null ? "No final percentage yet" : `${result.percentage}%`} · Maximum fixed by the approved answer key</p>
-        {result.model && <p className="text-muted">{result.model} · {result.elapsedSeconds} seconds</p>}
+        {result.elapsedSeconds != null && <p className="text-muted">Evaluation time: {result.elapsedSeconds} seconds</p>}
         {result.percentage !== null && <div
           className="progress"
           role="progressbar"
@@ -30,7 +31,7 @@ export default function ScoreCard({ result }: { result: FinalEvaluation }) {
         {result.warnings.length > 0 && (
           <ul>
             {result.warnings.map((w, i) => (
-              <li key={i}>{w}</li>
+              <li key={i}>{serviceMessage(w)}</li>
             ))}
           </ul>
         )}
