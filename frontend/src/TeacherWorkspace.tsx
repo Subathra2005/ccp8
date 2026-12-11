@@ -101,7 +101,7 @@ export default function TeacherWorkspace() {
         student with reasons for every mark.
       </p>
       <div className="alert alert-info">
-        Gemini receives each original student PDF and your approved marking scheme.
+        The grading service receives each original student PDF and your approved marking scheme.
         Sheets are evaluated one at a time; your API project quota/billing applies.
         {" "}Keep this tab open. Review marks against the handwriting before finalising.
       </div>
