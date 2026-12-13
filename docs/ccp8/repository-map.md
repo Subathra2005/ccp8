@@ -85,3 +85,5 @@ Current CCP8 source inventory. Generated dependencies/build outputs, private cre
 | `docs/ccp8/worksheets.md` | Curriculum fields, reports, free-source limits, fallback, review and PDF workflow. |
 
 Cheerio is used only for public source HTML parsing; KaTeX and its bundled fonts are used locally for worksheet mathematics. `gemini.cjs` shares completed JSON transport for grading and text-only worksheet gaps. Keep backend/frontend nullable evaluation and worksheet types aligned.
+
+Student study tools use frontend/src/components/AiTutor.tsx and StudentWorkspace.tsx, backend/src/routes/studentRoutes.ts, and services/studentLearning.ts and studentResources.ts under backend/src. See backend/tests/student-resources.test.cjs and backend/tests/student-workspace.test.cjs for ranking, isolation and test lockout checks.

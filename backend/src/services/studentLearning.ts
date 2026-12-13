@@ -31,9 +31,9 @@ export function label(value: unknown, max = 200): string {
 }
 export async function plan(data: unknown): Promise<Step[]> {
   const result = await ask(
-    "Design 3–6 sequential study modules for this learner. Each needs an objective and concise study notes with a worked example. Adapt workload to available minutes and starting knowledge.",
+    "Design 3–6 sequential study modules for this learner. For focus give a short, specific searchable concept phrase for this lesson without unit numbers, search operators or generic introductions. Each needs an objective and self-contained study notes with key definitions, a step-by-step worked example, a common mistake and a self-check. Adapt workload to available minutes and starting knowledge.",
     data,
-    object({ steps: list(object({ title: str, goal: str, notes: str })) }),
+    object({ steps: list(object({ title: str, focus: str, goal: str, notes: str })) }),
   );
   if (
     !Array.isArray(result.steps) ||
@@ -43,6 +43,7 @@ export async function plan(data: unknown): Promise<Step[]> {
     throw Error("Incomplete learning plan.");
   return result.steps.map((s) => ({
     title: label(s.title),
+    focus: s.focus ? label(s.focus, 120) : undefined,
     goal: label(s.goal, 1000),
     notes: label(s.notes, 8000),
   }));
@@ -134,7 +135,28 @@ export async function adapt(
   );
   return {
     title: step.title,
+    focus: step.focus,
     goal: label(goal, 1000),
     notes: label(notes, 8000),
   };
+}
+
+export async function tutor(r: Road | undefined, body: Record<string, unknown>) {
+  const question = label(body?.question, 1500);
+  const history = body.history ?? [];
+  if (!Array.isArray(history) || history.length > 4)
+    throw Error("Invalid conversation.");
+  const conversation = history.map(turn => ({
+    question: label(turn?.question, 1500),
+    answer: label(turn?.answer, 4000),
+  }));
+  const lesson = r && {
+    topic: r.topic, language: r.language, level: r.level, step: r.steps[r.index],
+  };
+  const { answer } = await ask(
+    "You are AI Tutor. Answer the student's study question in their lesson language or the language of the question if unspecified. Use the conversation for follow-ups. Teach concisely with a worked example or a guiding question. Use plain text, no Markdown headings. Acknowledge uncertainty. Stay under 3000 characters.",
+    { lesson, conversation, question },
+    object({ answer: str }),
+  );
+  return label(answer, 4000);
 }

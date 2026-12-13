@@ -94,3 +94,8 @@ Missing uploads, expired/unapproved/busy sessions, malformed PDFs, missing Poppl
 ## Learning and worksheets
 
 Rubric metadata optionally includes subject, classLevel, board, syllabus, language and lessons; criteria/questions may carry lesson/subtopic. Each successful web evaluation adds evaluationId and learningReport, while criterion awards may add mistakeType and learningNote. Reports only aggregate valid counted assessed evidence. See [worksheet contracts](worksheets.md) for schemas, source limits, approval, provenance and local PDF printing.
+
+## Student study tools
+
+- GET /api/student/:id/resources returns requested groups with kind, search URL and ranked links. An empty links array means no usable matches or search unavailable.
+- POST /api/student/tutor accepts a question (1–1500 characters), optional history (up to four question/answer pairs, answers up to 4000 characters), and optional roadId plus current index. Returns { answer }. Only the signed-in student's available current lesson can supply context. Active tests block general and lesson chat before and after generation (400). Concurrent chat requests for one account return 409. Never send test items or keys to the tutor.

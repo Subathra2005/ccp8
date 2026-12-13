@@ -30,3 +30,7 @@ The current review editor is JSON plus a readable summary table. Teachers compar
 ## Topic reports and worksheets
 
 LearningWorksheet.tsx appears per successful sheet: topic evidence table, mistake types, topic selection, create-15 action, asynchronous progress/errors, source/generation counts, question/solution preview, JSON edits, confirmation and approval. Student PDF and Teacher answer key PDF stay disabled until approval; editing clears approval. The PDF buttons open the browser print dialog. The approved worksheet also shows a form for emailing the questions to one student address. The form reports SMTP acceptance or a sending error. Missing curriculum metadata explains how to enable the feature without breaking grading. See [worksheets](worksheets.md).
+
+## Student study tools
+
+Open AI Tutor for general study or select a roadmap for contextual help. Enter sends and Shift+Enter inserts a line break. Close preserves the thread in the same context. Clear resets it. The tutor disappears during tests. The lesson offers printable notes and source-labelled video, notes and PDF matches with direct searches.

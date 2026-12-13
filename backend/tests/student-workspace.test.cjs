@@ -7,9 +7,15 @@ const path = require("node:path");
 test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock only interrupted attempts", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccp8-students-"));
   process.env.STUDENT_DB = path.join(dir, "students.sqlite");
+  let tutorInput, pauseTutor;
   const gemini = require("../lib/gemini.cjs");
   t.mock.method(gemini, "requestJson", async ({ responseSchema, input }) => {
     const keys = responseSchema.properties;
+    if (keys.answer) {
+      tutorInput = input[0].text;
+      if (pauseTutor) await pauseTutor();
+      return { result: { answer: "Try an example." } };
+    }
     if (keys.steps)
       return {
         result: {
@@ -83,9 +89,26 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
     ).roads.length,
     0,
   );
+  const chat = { question: "What is a set?", roadId: d.roads[0].id, index: 0 };
+  assert.equal((await post("/tutor", { ...chat, roadId: "other" })).status, 400);
+  assert.equal((await post("/tutor", { question: " " })).status, 400);
+  assert.equal((await post("/tutor", chat).then(r=>r.json())).answer, "Try an example.");
+  assert.match(tutorInput, /Tamil/);
+  assert.match(tutorInput, /Unit 1/);
+  assert.doesNotMatch(tutorInput, /Unit 2|a@test/);
   for (const phase of ["MCQ", "Summative"]) {
     assert.equal((await post(road + "/prepare")).status, 200);
+    const started = Promise.withResolvers(), resume = Promise.withResolvers();
+    pauseTutor = () => { started.resolve(); return resume.promise; };
+    const pending = post("/tutor", chat);
+    await started.promise;
+    assert.doesNotMatch(tutorInput, /Question 1|"key"/);
     const a = await post(road + "/start").then((r) => r.json());
+    resume.resolve();
+    assert.equal((await pending).status, 400);
+    pauseTutor = undefined;
+    assert.equal((await post("/tutor", { question: "Help" })).status, 400);
+    assert.equal((await post("/tutor", { ...chat, roadId: d.roads[1].id })).status, 400);
     assert.equal(a.items[0].key, undefined);
     assert.equal(
       (await post(road + "/submit", { testId: a.id, answers: ["A", "A", "A"] }))

@@ -10,6 +10,7 @@ import {
   mark,
   plan,
   questions,
+  tutor,
 } from "../services/studentLearning";
 import { resources } from "../services/studentResources";
 import { inspectPdf } from "../services/pdfService";
@@ -190,6 +191,32 @@ router.post("/roadmaps", async (req, res) => {
     res.json({ ok: true });
   } finally {
     busy.delete(email);
+  }
+});
+const tutoring = new Set<string>();
+router.post("/tutor", async (req, res) => {
+  const email = res.locals.studentEmail;
+  const { roadId, index } = req.body || {};
+  function context() {
+    const { roads } = state(email);
+    if (roads.some(r => r.test?.status === "active"))
+      throw Error("AI Tutor is unavailable during a test.");
+    if (roadId === undefined) return;
+    const road = roads.find(r => r.id === roadId);
+    if (!road || road.index !== index) throw Error("Refresh the lesson before asking.");
+    available(road);
+    return road;
+  }
+  if (tutoring.has(email))
+    return res.status(409).json({ message: "Wait for the current tutor reply." });
+  const road = context();
+  tutoring.add(email);
+  try {
+    const answer = await tutor(road, req.body);
+    context(); // A test may have started in a second tab while awaiting the model.
+    res.json({ answer });
+  } finally {
+    tutoring.delete(email);
   }
 });
 router.post("/:id/:action", async (req, res) => {

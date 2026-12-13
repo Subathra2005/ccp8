@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, BASE } from "../api";
-import { mathHtml } from "../utils/worksheetPrint";
+import AiTutor from "./AiTutor";
+import { mathHtml, printNotes } from "../utils/worksheetPrint";
 import "katex/dist/katex.min.css";
 
 interface Road {
@@ -57,13 +58,21 @@ export default function StudentWorkspace() {
   const [tab, setTab] = useState("Roadmaps"),
     [selected, setSelected] = useState(""),
     [links, setLinks] = useState<Resource[]>([]);
+  const [resourceStatus, setResourceStatus] = useState("");
   const [attempt, setAttempt] = useState<Attempt>(),
     [answers, setAnswers] = useState<string[]>([]);
   const live = useRef<{ road: string; id: string } | undefined>(undefined);
   const area = useRef<HTMLDivElement>(null);
+  const channel = useRef<BroadcastChannel | null>(null);
   const refresh = async () => setData(await api<Workspace>("/student"));
   useEffect(() => {
-    refresh().catch((e) => setError(e.message));
+    const sync = () => refresh().catch((e) => setError(e.message));
+    sync();
+    if (typeof BroadcastChannel === "undefined") return;
+    const events = new BroadcastChannel("student-assessment");
+    channel.current = events;
+    events.onmessage = sync;
+    return () => { events.close(); channel.current = null; };
   }, []);
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -91,7 +100,7 @@ export default function StudentWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ testId: a.id }),
       })
-        .finally(() => refresh())
+        .finally(() => { channel.current?.postMessage("end"); return refresh(); })
         .catch(() =>
           setError(
             "Connection lost. Open the roadmap again to check the lock.",
@@ -126,10 +135,12 @@ export default function StudentWorkspace() {
     await area.current.requestFullscreen();
     try {
       const a = await post<Omit<Attempt, "road">>(r.id + "/start");
+      channel.current?.postMessage("start");
       live.current = { road: r.id, id: a.id };
       if (document.hidden || !document.fullscreenElement) {
         live.current = undefined;
         await post(r.id + "/violate", { testId: a.id });
+        channel.current?.postMessage("end");
         throw Error("Fullscreen was interrupted.");
       }
       setAnswers(a.items.map(() => ""));
@@ -145,15 +156,19 @@ export default function StudentWorkspace() {
       ? road.id
       : "";
   const moduleIndex = road?.index;
+  const lesson = road && moduleId && tab === "Roadmaps"
+    ? { roadId: road.id, index: road.index, title: road.steps[road.index].title }
+    : undefined;
   useEffect(() => {
     let current = true;
     setLinks([]);
+    setResourceStatus(moduleId ? "Finding lesson resources…" : "");
     if (moduleId)
       api<Resource[]>("/student/" + moduleId + "/resources")
         .then((groups) => {
-          if (current) setLinks(groups);
+          if (current) { setLinks(groups); setResourceStatus(""); }
         })
-        .catch(() => {});
+        .catch(() => { if (current) setResourceStatus("Could not load resources. Reopen this lesson to try again."); });
     return () => {
       current = false;
     };
@@ -169,6 +184,9 @@ export default function StudentWorkspace() {
   );
   return (
     <main className="container py-4">
+      {data && !attempt && !data.roads.some(r => r.status === "active") && (
+        <AiTutor key={lesson ? lesson.roadId + ":" + lesson.index : "general"} lesson={lesson} />
+      )}
       <div
         ref={area}
         style={{ background: "white", overflow: "auto", padding: "1rem" }}
@@ -220,6 +238,7 @@ export default function StudentWorkspace() {
                 testId: attempt.id,
                 answers,
               });
+              channel.current?.postMessage("end");
               live.current = undefined;
               setAttempt(undefined);
               if (document.fullscreenElement) await document.exitFullscreen();
@@ -339,7 +358,7 @@ export default function StudentWorkspace() {
                     key={r.id}
                     onClick={() => {
                       setSelected(r.id);
-                      setLinks([]);
+                      if (selected !== r.id) setLinks([]);
                     }}
                   >
                     {r.topic}
@@ -369,10 +388,16 @@ export default function StudentWorkspace() {
                         <h4>{road.steps[road.index].title}</h4>
                         <p>{road.steps[road.index].goal}</p>
                         <MathText value={road.steps[road.index].notes || ""} />
+                        <button className="btn btn-outline-primary btn-sm mt-2 mb-4" onClick={() => {
+                          const step = road.steps[road.index];
+                          printNotes(step.title, step.goal || "", step.notes || "").catch(() => setError("Could not print notes."));
+                        }}>Print / Save notes as PDF</button>
                         <h5>Study resources</h5>
+                        {resourceStatus && <p role="status">{resourceStatus}</p>}
                         {links.map((g) => (
                           <div key={g.kind}>
                             <strong>{g.kind}</strong>
+                            {!g.links.length && <span className="text-secondary"> · No close match found</span>}
                             <ul>
                               {g.links.map((l) => (
                                 <li key={l.url}>
@@ -382,7 +407,7 @@ export default function StudentWorkspace() {
                                     rel="noreferrer"
                                   >
                                     {l.title}
-                                  </a>
+                                  </a> <small className="text-secondary">{new URL(l.url).hostname}</small>
                                 </li>
                               ))}
                               <li>
@@ -391,7 +416,7 @@ export default function StudentWorkspace() {
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  Search for {g.kind.toLowerCase()} resources
+                                  {g.kind === "Video" ? "Search YouTube for this lesson" : "Search for lesson " + g.kind.toLowerCase()}
                                 </a>
                               </li>
                             </ul>

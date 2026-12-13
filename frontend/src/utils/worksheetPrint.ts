@@ -24,17 +24,24 @@ export function worksheetDocument(worksheet:Worksheet,teacher:boolean):string {
 }
 export async function printWorksheet(worksheet:Worksheet,teacher:boolean) {
   if(!worksheet.reviewed)throw new Error('Approve the worksheet before printing.');
+  const label=teacher?'Teacher answer key PDF':'Student worksheet PDF';
+  return printDocument(label,worksheet.title+(teacher?' — Teacher key':''),worksheetDocument(worksheet,teacher));
+}
+export function printNotes(title:string,goal:string,notes:string) {
+  return printDocument('Lesson notes PDF',title,'<h1>'+escape(title)+'</h1><p>'+mathHtml(goal)+'</p><div>'+mathHtml(notes)+'</div>');
+}
+async function printDocument(label:string,title:string,html:string) {
   const iframe=document.createElement('iframe');
-  iframe.title=teacher?'Teacher answer key PDF':'Student worksheet PDF';
+  iframe.title=label;
   iframe.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:1000px;';
   document.body.appendChild(iframe);
   const doc=iframe.contentDocument!;
   const styles=Array.from(document.querySelectorAll('style,link[rel="stylesheet"]')).map(el=>el.outerHTML).join('');
-  doc.open();doc.write(`<!doctype html><html><head><meta charset="UTF-8"><title>${escape(worksheet.title)}${teacher?' — Teacher key':''}</title>${styles}<style>
+  doc.open();doc.write(`<!doctype html><html><head><meta charset="UTF-8"><title>${escape(title)}</title>${styles}<style>
     body{background:white!important;color:#111;margin:0;font:12pt system-ui,sans-serif;line-height:1.5;padding:1cm;}
     h1{font-size:20pt}h2{font-size:13pt}.question{break-inside:avoid;margin:1em 0 2em}.answer-space{height:5cm}.source{font-size:8pt;overflow-wrap:anywhere}footer{font-size:9pt}.katex-display{overflow:visible!important}
     @page{size:A4;margin:15mm}@media print{body{padding:0}.question{break-inside:avoid}}
-    </style></head><body>${worksheetDocument(worksheet,teacher)}</body></html>`);doc.close();
+    </style></head><body>${html}</body></html>`);doc.close();
   // Keep print markup separate: student documents never contain answer/marking fields.
   await new Promise<void>(resolve=>{if(doc.readyState==='complete')resolve();else iframe.onload=()=>resolve();});
   await doc.fonts.ready;

@@ -137,7 +137,8 @@ See [key example and full worksheet guide](docs/ccp8/worksheets.md). Old keys co
 
 ### Student workspace
 
-Students can keep six active roadmaps. Each plan uses their topic, starting level, language, daily study time and resource preferences. Students can find study notes, PDFs and videos for the current module. Search results depend on the external provider. A direct search link remains available when retrieval fails. Video length is a search preference.
+Students can keep six active roadmaps. Each plan uses their topic, starting level, language, daily study time and resource preferences. Students can find study notes, PDFs and videos for the current module. Search uses a lesson-specific phrase for new roadmaps and the lesson title for older ones. DuckDuckGo receives the topic, phrase and language. The app filters titles, snippets and URL formats, ranks matches, and offers a direct search when coverage is poor. Language and video length are preferences. The app does not inspect complete external files or videos. Use Print / Save notes as PDF for a copy of the lesson itself.
+- AI Tutor supports general questions and help with the selected lesson. Each send uses a separate Gemini request with the question, up to four previous exchanges and optional lesson context. Avoid private information. Chat is held in the browser component and resets on context change or reload. Block tutor requests account-wide during active MCQ and summative tests, including replies still in flight.
 
 Each module has an MCQ test followed by a written summative test. A score of 60% advances the learner. Lower scores lead to focused revision and another attempt. Gemini adjusts study material and test difficulty based on scores, feedback and pace. Submitted tests can be graded again after a provider failure. Assessment history includes completed and interrupted attempts.
 
