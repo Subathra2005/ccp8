@@ -12,6 +12,7 @@ import {
   questions,
   tutor,
 } from "../services/studentLearning";
+import { chapterResources } from "../services/chapterResources";
 import { resources } from "../services/studentResources";
 import { inspectPdf } from "../services/pdfService";
 import { gradeGeminiSheet } from "../services/geminiService";
@@ -44,6 +45,9 @@ router.get("/", (_req, res) => {
         phase: r.phase,
         lockedUntil: r.lockedUntil,
         language: r.language,
+        video: r.video,
+        chapterVideos: r.video !== "None" && r.test?.status !== "active" && r.index < r.steps.length &&
+          r.lockedUntil <= Date.now() ? chapterResources(r, "Video") : [],
         minutes: r.minutes,
         steps: r.steps.map((step, i) =>
           i <= r.index && r.lockedUntil <= Date.now()
@@ -240,6 +244,14 @@ router.post("/:id/:action", async (req, res) => {
     return res.json({ ok: true });
   }
   available(r);
+  if (action === "video-preference") {
+    const video = req.body?.video;
+    if (!["None", "One long video", "Multiple short videos"].includes(video) ||
+        snapshot.roads.some(x => x.test?.status === "active"))
+      throw Error("Video preference unavailable.");
+    update(x => { x.video = video; });
+    return res.json({ ok: true });
+  }
   if (action === "violate" || action === "heartbeat") {
     if (r.test?.status !== "active" || r.test.id !== req.body.testId)
       throw Error("Attempt closed.");

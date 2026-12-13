@@ -99,3 +99,6 @@ Rubric metadata optionally includes subject, classLevel, board, syllabus, langua
 
 - GET /api/student/:id/resources returns requested groups with kind, search URL and ranked links. The chapter flag identifies curated references when no live lesson matches survive. The unavailable flag indicates both providers failed. An empty links array with unavailable false means no close matches.
 - POST /api/student/tutor accepts a question (1–1500 characters), optional history (up to four question/answer pairs, answers up to 4000 characters), and optional roadId plus current index. Returns { answer }. Only the signed-in student's available current lesson can supply context. Active tests block general and lesson chat before and after generation (400). Concurrent chat requests for one account return 409. Never send test items or keys to the tutor.
+
+- GET /api/student includes video and chapterVideos per roadmap so chapter links can appear independently of external searches. POST /api/student/:id/video-preference saves video as None, Multiple short videos or One long video. This requires an open, unlocked roadmap and no active test.
+- When YOUTUBE_API_KEY is configured, video lookup first queries YouTube Data API v3 search.list. The optional youtube field on the video group is matched, empty or unavailable. Web searches remain available on errors and empty matches.

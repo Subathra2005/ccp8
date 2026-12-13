@@ -123,6 +123,32 @@ async function findFeed(query: string) {
   }));
 }
 
+// Public videos only. Keep the key out of the URL, browser and errors.
+async function youtubeResults(query: string, r: Road, key: string) {
+  const params = new URLSearchParams({
+    part: "snippet", type: "video", q: query, maxResults: "12",
+    safeSearch: "strict", order: "relevance",
+    fields: "items(id/videoId,snippet(title,description))",
+  });
+  if (r.video === "One long video") params.set("videoDuration", "long");
+  const response = await fetch("https://www.googleapis.com/youtube/v3/search?" + params, {
+    headers: { "X-Goog-Api-Key": key }, signal: AbortSignal.timeout(4000),
+    redirect: "error",
+  });
+  if (!response.ok) throw Error("YouTube search unavailable");
+  const data = await response.json() as {
+    items: {id: {videoId: string}; snippet: {title: string; description: string}}[];
+  };
+  return data.items.flatMap(({id, snippet}) => {
+    if (!id?.videoId || !snippet?.title || !/^[\w-]{11}$/.test(id.videoId)) return [];
+    return [{
+      url: "https://www.youtube.com/watch?v=" + id.videoId,
+      title: load(snippet.title, {}, false).text(),
+      snippet: snippet.description || "",
+    }];
+  });
+}
+
 export async function resources(r: Road) {
   const step = r.steps[r.index];
   const subject = terms(r.topic);
@@ -141,6 +167,12 @@ export async function resources(r: Road) {
     const search = isVideo
       ? "https://www.youtube.com/results?search_query=" + encodeURIComponent(video)
       : "https://www.google.com/search?q=" + encodeURIComponent(query);
+    const key = isVideo && process.env.YOUTUBE_API_KEY?.trim();
+    const direct = key ? await youtubeResults(focus, r, key).catch(() => null) : null;
+    const matches = rankResources(r, kind, direct || []);
+    if (matches.length) return {
+      kind, search, links: matches, chapter: false, unavailable: false, youtube: "matched",
+    };
     const primary = await find(query).catch(() => null);
     let links = rankResources(r, kind, primary || []);
     let unavailable = false;
@@ -152,6 +184,7 @@ export async function resources(r: Road) {
     }
     const chapter = links.length ? [] : chapterResources(r, kind);
     return { kind, search, links: chapter.length ? chapter : links,
-      chapter: chapter.length > 0, unavailable };
+      chapter: chapter.length > 0, unavailable,
+      youtube: !key ? undefined : direct === null ? "unavailable" : "empty" };
   }));
 }

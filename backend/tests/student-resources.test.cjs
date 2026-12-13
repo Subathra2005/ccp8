@@ -82,3 +82,32 @@ test("offline retrieval supplies labelled chapter references for existing and ne
   const unrelated = await resources({...cbse, topic: "CBSE Class 12 Biology cell differentiation"});
   assert.ok(unrelated.every(g => g.unavailable && !g.links.length));
 });
+
+test("direct YouTube search keeps the key server-side and falls back when quota fails", async t => {
+  const previous = process.env.YOUTUBE_API_KEY;
+  process.env.YOUTUBE_API_KEY = "private-test-token";
+  t.after(() => {
+    if (previous === undefined) delete process.env.YOUTUBE_API_KEY;
+    else process.env.YOUTUBE_API_KEY = previous;
+  });
+  const calls = [];
+  t.mock.method(global, "fetch", async (url, options) => {
+    calls.push({url, options});
+    return Response.json({items:[
+      {id:{videoId:"12345678901"},snippet:{title:"Class 12 Derivatives &amp; Differentiation",description:"CBSE"}},
+      {id:{videoId:"12345678902"},snippet:{title:"CBSE Class 12 Biology",description:"Cell differentiation"}},
+    ]});
+  });
+  const [group] = await resources({...cbse, formats:""});
+  assert.equal(calls.length,1);
+  assert.match(calls[0].url,/googleapis.com\/youtube\/v3\/search/);
+  assert.match(calls[0].url,/videoDuration=long/);
+  assert.equal(calls[0].options.headers["X-Goog-Api-Key"], "private-test-token");
+  assert.ok(!calls[0].url.includes("private-test-token"));
+  assert.equal(group.youtube,"matched");
+  assert.equal(group.links[0].title,"Class 12 Derivatives & Differentiation");
+  global.fetch.mock.mockImplementation(async()=>new Response("",{status:403}));
+  const [fallback] = await resources({...cbse, topic:"CBSE Class12th differentiation", formats:""});
+  assert.equal(fallback.youtube,"unavailable");
+  assert.ok(fallback.chapter && fallback.links.length);
+});

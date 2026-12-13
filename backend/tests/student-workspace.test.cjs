@@ -89,6 +89,14 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
     ).roads.length,
     0,
   );
+  const videoPath = other + "/video-preference";
+  assert.equal((await post(videoPath,{video:"invalid"})).status,400);
+  assert.equal((await post(videoPath,{video:"None"})).status,200);
+  assert.equal((await dashboard()).roads[1].video,"None");
+  store.change("a@test", s => { s.roads[1].topic = "CBSE Class12 differentiation"; });
+  assert.equal((await dashboard()).roads[1].chapterVideos.length,0);
+  assert.equal((await post(videoPath,{video:"Multiple short videos"})).status,200);
+  assert.equal((await dashboard()).roads[1].chapterVideos.length,2);
   const chat = { question: "What is a set?", roadId: d.roads[0].id, index: 0 };
   assert.equal((await post("/tutor", { ...chat, roadId: "other" })).status, 400);
   assert.equal((await post("/tutor", { question: " " })).status, 400);
@@ -105,6 +113,7 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
     assert.doesNotMatch(tutorInput, /Question 1|"key"/);
     const a = await post(road + "/start").then((r) => r.json());
     resume.resolve();
+    assert.equal((await post(videoPath,{video:"None"})).status,400);
     assert.equal((await pending).status, 400);
     pauseTutor = undefined;
     assert.equal((await post("/tutor", { question: "Help" })).status, 400);

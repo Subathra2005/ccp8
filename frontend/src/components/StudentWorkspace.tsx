@@ -8,11 +8,14 @@ interface Road {
   id: string;
   topic: string;
   index: number;
+  language: string;
+  video: string;
+  chapterVideos?: { title: string; url: string }[];
   phase: string;
   lockedUntil: number;
   status: string;
   testId?: string;
-  steps: { title: string; notes?: string; goal?: string }[];
+  steps: { title: string; focus?: string; notes?: string; goal?: string }[];
 }
 interface Result {
   id: string;
@@ -39,10 +42,16 @@ interface Attempt {
 }
 interface Resource {
   kind: string;
+  youtube?: "matched" | "unavailable" | "empty";
   unavailable: boolean;
   chapter: boolean;
   search: string;
   links: { title: string; url: string }[];
+}
+function lessonQuery(road?: Road) {
+  if (!road) return "";
+  const step = road.steps[road.index];
+  return encodeURIComponent([road.topic, step?.focus || step?.title, road.language].filter(Boolean).join(" "));
 }
 function MathText({ value }: { value: string }) {
   return <div dangerouslySetInnerHTML={{ __html: mathHtml(value) }} />;
@@ -159,6 +168,8 @@ export default function StudentWorkspace() {
       ? road.id
       : "";
   const moduleIndex = road?.index;
+  const videoQuery = lessonQuery(road);
+  const chapterVideos = road?.chapterVideos || [];
   const lesson = road && moduleId && tab === "Roadmaps"
     ? { roadId: road.id, index: road.index, title: road.steps[road.index].title }
     : undefined;
@@ -175,7 +186,7 @@ export default function StudentWorkspace() {
     return () => {
       current = false;
     };
-  }, [moduleId, moduleIndex, searchAttempt]);
+  }, [moduleId, moduleIndex, searchAttempt, road?.video]);
   const button = (name: string, fn: () => Promise<unknown>) => (
     <button
       className="btn btn-outline-primary me-2 my-1"
@@ -401,8 +412,54 @@ export default function StudentWorkspace() {
                             disabled={resourceStatus.startsWith("Finding")}
                             onClick={() => setSearchAttempt(n => n + 1)}>Refresh links</button>
                         </div>
+                        <section className="border rounded p-3 mb-3" aria-label="Video lessons">
+                          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <strong>Video lessons</strong>
+                            <select aria-label="Video preference for this roadmap" className="form-select form-select-sm w-auto"
+                              value={road.video || "Multiple short videos"} disabled={busy}
+                              onChange={e => {
+                                const video = e.target.value;
+                                run(() => post(road.id + "/video-preference", { video }));
+                              }}>
+                              <option>Multiple short videos</option>
+                              <option>One long video</option>
+                              <option>None</option>
+                            </select>
+                          </div>
+                          {road.video === "None" ? (
+                            <p className="mb-0">Videos are off for this roadmap. Choose a video preference above to see lessons.</p>
+                          ) : (
+                            <>
+                              {chapterVideos.length > 0 && (
+                                <>
+                                  <small className="text-secondary">Chapter references</small>
+                                  <ul>
+                                    {chapterVideos.map(v => (
+                                      <li key={v.url}><a href={v.url} target="_blank" rel="noreferrer">{v.title}</a></li>
+                                    ))}
+                                  </ul>
+                                </>
+                              )}
+                              {links.filter(g => g.kind === "Video").map(g => {
+                                const extra = g.links.filter(l => !chapterVideos.some(v => v.url === l.url));
+                                return <div key={g.kind}>
+                                  {g.youtube === "unavailable" && <p>Direct YouTube search failed. Check the server key and quota.</p>}
+                                  {extra.length > 0 ? (
+                                    <ul>{extra.map(l => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer">{l.title}</a></li>)}</ul>
+                                  ) : !chapterVideos.length && <p>{g.unavailable ? "Live search unavailable." : "No close lesson match."} Try the searches below.</p>}
+                                </div>;
+                              })}
+                              <div className="d-flex gap-2 flex-wrap">
+                                <a className="btn btn-sm btn-outline-danger" target="_blank" rel="noreferrer"
+                                  href={"https://www.youtube.com/results?search_query=" + videoQuery}>Search YouTube</a>
+                                <a className="btn btn-sm btn-outline-primary" target="_blank" rel="noreferrer"
+                                  href={"https://www.google.com/search?tbm=vid&q=" + videoQuery}>Search Google Videos</a>
+                              </div>
+                            </>
+                          )}
+                        </section>
                         {resourceStatus && <p role="status">{resourceStatus}</p>}
-                        {links.map((g) => (
+                        {links.filter(g => g.kind !== "Video").map((g) => (
                           <div key={g.kind}>
                             <strong>{g.kind}</strong>
                             {g.chapter && <span className="text-secondary"> · Chapter reference</span>}
@@ -426,7 +483,7 @@ export default function StudentWorkspace() {
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  {g.kind === "Video" ? "Search YouTube for this lesson" : "Search Google for lesson " + g.kind.toLowerCase()}
+                                  {"Search Google for lesson " + g.kind.toLowerCase()}
                                 </a>
                               </li>
                             </ul>

@@ -4,10 +4,13 @@ import type { Road } from "./studentStore";
 // chapter must have a board, grade and subject guard before adding links.
 export function chapterResources(r: Road, kind: string) {
   const step = r.steps[r.index];
-  const course = r.topic + " " + step.title + " " + (step.focus || "");
+  const course = (r.topic + " " + step.title + " " + (step.focus || ""))
+    .normalize("NFKC").replace(/(class|grade|cbse|ncert)(?=12|xii)/gi, "$1 ")
+    .replace(/(12(?:th)?|xii)(?=cbse|math|differ)/gi, "$1 ")
+    .replace(/[_-]/g, " ");
   if (!/\b(?:cbse|ncert)\b/i.test(course) ||
       !/\b(?:12(?:th)?|xii)\b/i.test(course) ||
-      !/\b(?:differentiation|differentiability|derivatives?|chain rule)\b/i.test(course) ||
+      !/\b(?:differentiation|differentiate|differentiating|differentiability|derivatives?|chain rule)\b/i.test(course) ||
       /\b(?:biology|cell|chemistry|economics|finance|marketing|business|financial)\b/i.test(course))
     return [];
   if (kind === "PDF") return [{
