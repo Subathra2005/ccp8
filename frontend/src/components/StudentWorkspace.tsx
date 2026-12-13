@@ -39,6 +39,8 @@ interface Attempt {
 }
 interface Resource {
   kind: string;
+  unavailable: boolean;
+  chapter: boolean;
   search: string;
   links: { title: string; url: string }[];
 }
@@ -58,6 +60,7 @@ export default function StudentWorkspace() {
   const [tab, setTab] = useState("Roadmaps"),
     [selected, setSelected] = useState(""),
     [links, setLinks] = useState<Resource[]>([]);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [resourceStatus, setResourceStatus] = useState("");
   const [attempt, setAttempt] = useState<Attempt>(),
     [answers, setAnswers] = useState<string[]>([]);
@@ -168,11 +171,11 @@ export default function StudentWorkspace() {
         .then((groups) => {
           if (current) { setLinks(groups); setResourceStatus(""); }
         })
-        .catch(() => { if (current) setResourceStatus("Could not load resources. Reopen this lesson to try again."); });
+        .catch(() => { if (current) setResourceStatus("Could not load resources. Please try again."); });
     return () => {
       current = false;
     };
-  }, [moduleId, moduleIndex]);
+  }, [moduleId, moduleIndex, searchAttempt]);
   const button = (name: string, fn: () => Promise<unknown>) => (
     <button
       className="btn btn-outline-primary me-2 my-1"
@@ -392,12 +395,19 @@ export default function StudentWorkspace() {
                           const step = road.steps[road.index];
                           printNotes(step.title, step.goal || "", step.notes || "").catch(() => setError("Could not print notes."));
                         }}>Print / Save notes as PDF</button>
-                        <h5>Study resources</h5>
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <h5 className="mb-0">Study resources</h5>
+                          <button className="btn btn-sm btn-outline-secondary"
+                            disabled={resourceStatus.startsWith("Finding")}
+                            onClick={() => setSearchAttempt(n => n + 1)}>Refresh links</button>
+                        </div>
                         {resourceStatus && <p role="status">{resourceStatus}</p>}
                         {links.map((g) => (
                           <div key={g.kind}>
                             <strong>{g.kind}</strong>
-                            {!g.links.length && <span className="text-secondary"> · No close match found</span>}
+                            {g.chapter && <span className="text-secondary"> · Chapter reference</span>}
+                            {g.unavailable && <span className="text-secondary"> · Live search unavailable</span>}
+                            {!g.links.length && !g.unavailable && <span className="text-secondary"> · No close lesson match</span>}
                             <ul>
                               {g.links.map((l) => (
                                 <li key={l.url}>
@@ -416,7 +426,7 @@ export default function StudentWorkspace() {
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  {g.kind === "Video" ? "Search YouTube for this lesson" : "Search for lesson " + g.kind.toLowerCase()}
+                                  {g.kind === "Video" ? "Search YouTube for this lesson" : "Search Google for lesson " + g.kind.toLowerCase()}
                                 </a>
                               </li>
                             </ul>

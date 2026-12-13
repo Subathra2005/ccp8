@@ -1,12 +1,16 @@
+import { chapterResources } from "./chapterResources";
 import { load } from "cheerio";
 import type { Road } from "./studentStore";
 
 type Kind = "Video" | "Notes" | "PDF";
 type Candidate = { title: string; url: string; snippet: string };
-const generic = new Set("the a an to of for and in on with is how from your you learn learning lesson chapter step module part unit introduction intro understanding foundations fundamentals basics basic advanced mastering practice examples concepts overview getting started building using exploring first".split(" "));
+const generic = new Set("the a an to of for and in on with is how from your you learn learning lesson chapter step module part unit introduction intro understanding foundations fundamentals basics basic advanced mastering practice examples concepts overview getting started building using exploring first cbse ncert grade class xii maths mathematics methods techniques review".split(" "));
 function terms(text: string) {
   const words = text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}\p{M}]+(?:\+\+|#)?/gu) || [];
-  return [...new Set(words.filter(w => !generic.has(w) && !/^\d+$/.test(w)))];
+  const normalized = words.map(w =>
+    /^(derivatives?|differentiation|differentiate|differentiating|differentiability|differentiable)$/.test(w)
+      ? "derivative" : w);
+  return [...new Set(normalized.filter(w => !generic.has(w) && !/^\d+$/.test(w)))];
 }
 function coverage(keys: string[], words: string[]) {
   return keys.filter(k => words.includes(k)).length / (keys.length || 1);
@@ -47,11 +51,23 @@ export function rankResources(r: Road, kind: Kind, candidates: Candidate[]) {
     const subject = coverage(topic, all);
     // A subject-only hit cannot substitute for the lesson. Short ambiguous
     // titles like "Loops" also need the domain (e.g. Python).
-    if (match < 0.6 || !heading || (keys.length === 1 && topic.length && !subject)) continue;
+    const text = item.title + " " + item.snippet;
+    const grade = r.topic.match(/\b(?:class|grade)\s*(\d{1,2}|xii)\b/i)?.[1];
+    const listed = item.title.match(/\b(?:class|grade)\s*(\d{1,2}|xii)\b/i)?.[1];
+    const number = (v: string) => v.toLowerCase() === "xii" ? "12" : v;
+    if (grade && listed && number(grade) !== number(listed)) continue;
+    if (topic.includes("derivative") && /\b(?:cell|product|brand) differentiation|financial derivatives/i.test(text)) continue;
+    // Accept concise lesson titles within a matching subject, even when
+    // generated learning objectives contain many more words.
+    const focused = subject > 0 && heading > 0 && keys.length >= 3 &&
+      keys.filter(k => all.includes(k)).length >= 2;
+    if ((!focused && match < 0.6) || !heading ||
+        (keys.length === 1 && topic.length && !subject)) continue;
     const host = new URL(url).hostname;
     const academic = /\.(edu|edu\.in|ac\.in|gov\.in|ac\.uk)$|(^|\.)(khanacademy\.org|openstax\.org|ncert\.nic\.in|nptel\.ac\.in)$/.test(host);
     let score = 5 * heading + 4 * match + 3 * subject + coverage(goal, all)
-      + coverage(terms(r.language), all) + coverage(terms(r.level), all) + Number(academic);
+      + coverage(terms(r.language), all) + coverage(terms(r.level), all) + Number(academic)
+      + Number(Boolean(grade && listed)) + Number(/cbse/i.test(r.topic) && /cbse/i.test(text));
     if (kind === "Video") {
       const duration = (item.title + " " + item.snippet).match(/\b(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)\b/);
       const long = r.video === "One long video";
@@ -77,9 +93,10 @@ export function rankResources(r: Road, kind: Kind, candidates: Candidate[]) {
 
 async function find(query: string) {
   const base = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
-  const response = await fetch(base, { signal: AbortSignal.timeout(8000) });
-  if (!response.ok) return [];
+  const response = await fetch(base, { signal: AbortSignal.timeout(3500) });
+  if (response.status !== 200) throw Error("Search unavailable");
   const $ = load(await response.text()), candidates: Candidate[] = [];
+  if (!$(".result__a, .no-results").length) throw Error("No search document");
   $(".result__a").each((_, el) => {
     try {
       const a = $(el), target = new URL(a.attr("href") || "", base);
@@ -93,21 +110,48 @@ async function find(query: string) {
   return candidates;
 }
 
+async function findFeed(query: string) {
+  const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
+  const response = await fetch(url, { signal: AbortSignal.timeout(3500) });
+  if (!response.ok) throw Error("Feed unavailable");
+  const $ = load(await response.text(), { xmlMode: true });
+  if (!$("channel").length) throw Error("No search feed");
+  return $("item").toArray().map(el => ({
+    title: $(el).find("title").text().trim(),
+    url: $(el).find("link").text().trim(),
+    snippet: $(el).find("description").text().slice(0, 500),
+  }));
+}
+
 export async function resources(r: Road) {
   const step = r.steps[r.index];
-  const focus = [r.topic, step.focus || step.title, r.language].join(" ");
+  const subject = terms(r.topic);
+  const concepts = terms(step.focus || step.title).filter(w => !subject.includes(w));
+  const topic = r.topic.replace(/\b(?:site|filetype):\S+/gi, "").trim();
+  const focus = [topic, ...concepts.slice(0, 5), r.language].join(" ");
   const kinds: Kind[] = [];
   if (r.video !== "None") kinds.push("Video");
   if (r.formats.includes("Notes")) kinds.push("Notes");
   if (r.formats.includes("PDF")) kinds.push("PDF");
   return Promise.all(kinds.map(async kind => {
+    const isVideo = kind === "Video";
     const video = focus + (r.video === "One long video" ? " full lecture" : " short tutorial");
-    const query = kind === "Video" ? video + " site:youtube.com/watch"
-      : focus + (kind === "PDF" ? " lecture notes filetype:pdf" : " study notes worked examples -filetype:pdf");
-    const search = kind === "Video"
+    const filter = isVideo ? "site:youtube.com" : kind === "PDF" ? "filetype:pdf" : "notes -filetype:pdf";
+    const query = (isVideo ? video : focus) + " " + filter;
+    const search = isVideo
       ? "https://www.youtube.com/results?search_query=" + encodeURIComponent(video)
-      : "https://duckduckgo.com/?q=" + encodeURIComponent(query);
-    const candidates = await find(query).catch(() => []);
-    return { kind, search, links: rankResources(r, kind, candidates) };
+      : "https://www.google.com/search?q=" + encodeURIComponent(query);
+    const primary = await find(query).catch(() => null);
+    let links = rankResources(r, kind, primary || []);
+    let unavailable = false;
+    if (!links.length) {
+      const shorter = [topic, ...concepts.slice(0, 2), r.language, filter].join(" ");
+      const secondary = await findFeed(shorter).catch(() => null);
+      unavailable = primary === null && secondary === null;
+      links = rankResources(r, kind, secondary || []);
+    }
+    const chapter = links.length ? [] : chapterResources(r, kind);
+    return { kind, search, links: chapter.length ? chapter : links,
+      chapter: chapter.length > 0, unavailable };
   }));
 }

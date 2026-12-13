@@ -39,3 +39,46 @@ test("separates notes from PDFs, handles redirects and keeps focused search link
   assert.equal(video.links.length,0);
   assert.match(decodeURIComponent(video.search),/youtube.com.*Python loops Tamil/);
 });
+
+const cbse = {
+  ...road, topic: "CBSE Class 12 differentiation", language: "English",
+  steps: [{ title: "Introduction to differentiation", goal: "Learn derivative rules" }],
+};
+test("Class 12 differentiation accepts chapter synonyms but rejects biology and mismatched grades", () => {
+  const notes = rankResources(cbse, "Notes", [
+    item("Class 11 derivatives", "https://example.edu/eleven"),
+    item("Class 12 cell differentiation", "https://example.edu/bio"),
+    item("Class XII Continuity and Differentiability", "https://example.edu/twelve"),
+  ]);
+  assert.deepEqual(notes.map(x => x.url), ["https://example.edu/twelve"]);
+});
+test("a search challenge switches to a shorter query and uses relevant feed results", async t => {
+  const calls = [];
+  t.mock.method(global, "fetch", async url => {
+    calls.push(decodeURIComponent(url));
+    if (url.includes("duckduckgo")) return new Response("challenge", { status: 202 });
+    return new Response(`<rss><channel><item><title>Chain rule for derivatives Class 12</title>
+      <link>https://www.youtube.com/watch?v=12345678901</link>
+      <description>CBSE Class 12</description></item></channel></rss>`);
+  });
+  const [group] = await resources({ ...cbse, formats: "", steps: [
+    { title: "Mastering the chain rule for composite functions and nested derivatives", goal: "Chain rule" },
+  ] });
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /bing.com.*differentiation chain rule English/);
+  assert.equal(group.chapter, false);
+  assert.equal(group.links[0].url, "https://www.youtube.com/watch?v=12345678901");
+});
+test("offline retrieval supplies labelled chapter references for existing and new CBSE roadmaps", async t => {
+  t.mock.method(global, "fetch", async () => { throw Error("offline"); });
+  for (const focus of [undefined, "Implicit differentiation"]) {
+    const groups = await resources({...cbse, steps:[{...cbse.steps[0], focus}]});
+    assert.ok(groups.every(g => g.chapter && g.unavailable && g.links.length));
+    assert.match(groups[0].links[0].url, /youtube.com\/watch/);
+    assert.match(groups[1].links[0].url, /learncbse.in/);
+    assert.match(groups[2].links[0].url, /\.pdf$/);
+    assert.match(groups[2].search, /google.com/);
+  }
+  const unrelated = await resources({...cbse, topic: "CBSE Class 12 Biology cell differentiation"});
+  assert.ok(unrelated.every(g => g.unavailable && !g.links.length));
+});
