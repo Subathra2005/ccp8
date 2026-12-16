@@ -102,3 +102,9 @@ Rubric metadata optionally includes subject, classLevel, board, syllabus, langua
 
 - GET /api/student includes video and chapterVideos per roadmap so chapter links can appear independently of external searches. POST /api/student/:id/video-preference saves video as None, Multiple short videos or One long video. This requires an open, unlocked roadmap and no active test.
 - When YOUTUBE_API_KEY is configured, video lookup first queries YouTube Data API v3 search.list. The optional youtube field on the video group is matched, empty or unavailable. Web searches remain available on errors and empty matches.
+
+## Lesson assessment and progression
+
+POST /api/student/:id/prepare accepts the current zero-based index and reviewId from the student dashboard (omit reviewId before the first grade). Optional fields include phase (MCQ or Summative), doubts up to 1500 characters, difficulty (Adaptive, Easy, Medium, Hard) and style (Mixed, Conceptual, Application, Problem solving, Case study). Start with the assigned phase. Once graded, either format is available. A successful request stores revisionNotes and exactly ten questions. Keys remain server-side. Grading updates the latest scores by format, suggested phase and reviewId without advancing.
+
+POST /api/student/:id/advance takes index, reviewId and optional doubts. The server checks the current lesson, absence of a pending test, lock and latest score of at least 8/10 in both formats. It advances one lesson or completes the roadmap. A stale submission cannot advance twice.

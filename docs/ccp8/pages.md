@@ -34,3 +34,5 @@ LearningWorksheet.tsx appears per successful sheet: topic evidence table, mistak
 ## Student study tools
 
 Open AI Tutor for general study or select a roadmap for contextual help. Enter sends and Shift+Enter inserts a line break. Close preserves the thread in the same context. Clear resets it. The tutor disappears during tests. The lesson offers printable notes and source-labelled video, notes and PDF matches with direct searches.
+
+After each graded roadmap test, the lesson shows the latest feedback and both mastery scores. Students can enter doubts, choose a test format, style and difficulty, then study revision notes before starting a fresh set. Next lesson and Finish roadmap appear only after both mastery goals are met. Completed lessons retain expandable notes.

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { rm } from "node:fs/promises";
 import { change, history, lock, state, Road } from "../services/studentStore";
 import {
-  adapt,
+  bridge, count, mastered, preferences, target,
   label,
   mark,
   plan,
@@ -43,6 +43,11 @@ router.get("/", (_req, res) => {
         topic: r.topic,
         index: r.index,
         phase: r.phase,
+        target,
+        scores: r.scores || {},
+        reviewId: r.reviewId,
+        mastered: mastered(r),
+        practice: r.lockedUntil <= Date.now() ? r.practice : undefined,
         lockedUntil: r.lockedUntil,
         language: r.language,
         video: r.video,
@@ -54,7 +59,8 @@ router.get("/", (_req, res) => {
             ? step
             : { title: step.title },
         ),
-        status: r.test?.status || "study",
+        status: r.test?.status === "ready" && r.test.items.length !== count
+          ? "study" : r.test?.status || "study",
         testId: r.test?.id,
       })),
     results: [
@@ -268,19 +274,45 @@ router.post("/:id/:action", async (req, res) => {
       .json({ message: "An operation is already running." });
   busy.add(id);
   try {
-    if (action === "prepare" && !r.test) {
-      const items = await questions(r, snapshot.results);
+    const legacyReady = r.test?.status === "ready" && r.test.items.length !== count;
+    if ((action === "prepare" || action === "advance") &&
+        (req.body?.reviewId !== r.reviewId || req.body?.index !== r.index))
+      throw Error("Lesson changed. Refresh and try again.");
+    if (action === "advance" && !r.test && r.reviewId && mastered(r)) {
+      const { doubts } = preferences(req.body);
+      const extra = doubts ? await bridge(r, doubts) : "";
+      update(x => {
+        x.index++;
+        x.phase = "MCQ";
+        if (extra) {
+          const destination = x.steps[x.index] ?? x.steps[x.index - 1];
+          destination.notes = extra + "\n\n" + destination.notes;
+        }
+        delete x.scores;
+        delete x.reviewId;
+        delete x.practice;
+        delete x.recentPrompts;
+      });
+    } else if (action === "prepare" && (!r.test || legacyReady)) {
+      const phase = req.body.phase ?? r.phase;
+      if (!["MCQ","Summative"].includes(phase) || (!r.reviewId && phase !== r.phase))
+        throw Error("Choose an available test format.");
+      const practice = preferences(req.body);
+      const {items, notes} = await questions({...r, phase}, snapshot.results, practice);
       update((x) => {
+        x.phase = phase;
+        x.practice = practice;
+        x.steps[x.index].revisionNotes = notes;
         x.test = {
           id: randomUUID(),
-          kind: r.phase,
+          kind: phase,
           status: "ready",
           items,
           started: 0,
           heartbeat: 0,
         };
       });
-    } else if (action === "start" && r.test?.status === "ready") {
+    } else if (action === "start" && !legacyReady && r.test?.status === "ready") {
       update((x) => {
         x.test!.status = "active";
         x.test!.started = x.test!.heartbeat = Date.now();
@@ -316,18 +348,6 @@ router.post("/:id/:action", async (req, res) => {
     } else if (action === "grade" && r.test?.status === "submitted") {
       const t = r.test,
         result = await mark(r);
-      const fraction = result.score / t.items.length;
-      const target =
-        r.index + (fraction >= 0.6 && t.kind === "Summative" ? 1 : 0);
-      const revised =
-        target < r.steps.length
-          ? await adapt(r, r.steps[target], result.feedback, fraction).catch(
-              () => ({
-                ...r.steps[target],
-                notes: r.steps[target].notes + "\n\n" + result.feedback,
-              }),
-            )
-          : undefined;
       change(email, (s) => {
         const current = s.roads.find((x) => x.id === id)!;
         s.results.unshift({
@@ -341,14 +361,11 @@ router.post("/:id/:action", async (req, res) => {
           feedback: result.feedback,
           duration: Math.max(0, t.heartbeat - t.started),
         });
-        if (result.score / t.items.length >= 0.6) {
-          if (current.phase === "MCQ") current.phase = "Summative";
-          else {
-            current.index++;
-            current.phase = "MCQ";
-          }
-        }
-        if (revised) current.steps[target] = revised;
+        current.reviewId = t.id;
+        current.recentPrompts = t.items.map(item => item.prompt);
+        current.scores ??= {};
+        if (t.items.length === count) current.scores[t.kind] = result.score;
+        current.phase = (current.scores.MCQ ?? 0) < target ? "MCQ" : "Summative";
         delete current.test;
       });
     } else throw Error("This action is unavailable at this stage.");

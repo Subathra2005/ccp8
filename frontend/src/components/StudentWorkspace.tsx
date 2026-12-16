@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, BASE } from "../api";
-import AiTutor from "./AiTutor";
 import { mathHtml, printNotes } from "../utils/worksheetPrint";
 import "katex/dist/katex.min.css";
+
+const AiTutor = lazy(() => import("./AiTutor"));
 
 interface Road {
   id: string;
@@ -12,10 +13,15 @@ interface Road {
   video: string;
   chapterVideos?: { title: string; url: string }[];
   phase: string;
+  target: number;
+  scores: { MCQ?: number; Summative?: number };
+  reviewId?: string;
+  mastered: boolean;
+  practice?: { difficulty: string; style: string; doubts: string };
   lockedUntil: number;
   status: string;
   testId?: string;
-  steps: { title: string; focus?: string; notes?: string; goal?: string }[];
+  steps: { title: string; focus?: string; notes?: string; revisionNotes?: string; goal?: string }[];
 }
 interface Result {
   id: string;
@@ -62,6 +68,78 @@ const post = <T,>(path: string, data: unknown = {}) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+function PracticeForm({road, result, busy, run}: {
+  road: Road;
+  result?: Result;
+  busy: boolean;
+  run: (fn: () => Promise<unknown>) => Promise<void>;
+}) {
+  const last = road.index === road.steps.length - 1;
+  const reviewing = !!road.reviewId;
+  return (
+    <form className="border rounded p-3 my-3 bg-light" onSubmit={event => {
+      event.preventDefault();
+      const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "prepare";
+      const values = Object.fromEntries(new FormData(event.currentTarget));
+      run(() => post(road.id + "/" + action, {
+        ...values, index: road.index, reviewId: road.reviewId,
+      }));
+    }}>
+      {result && (
+        <>
+          <h5>{result.kind} result · {result.score}/{result.max}</h5>
+          <MathText value={result.feedback} />
+        </>
+      )}
+      <p className="mt-2 mb-1">
+        <strong>Mastery goal</strong> · Score at least {road.target}/10 on your latest test in each format.
+      </p>
+      <p>MCQ · {road.scores.MCQ ?? "–"}/10 &nbsp; Written · {road.scores.Summative ?? "–"}/10</p>
+      <label className="w-100">
+        {reviewing ? "What doubts do you still have?" : "What would you like to focus on?"}
+        <textarea name="doubts" className="form-control mt-1" rows={2} maxLength={1500}
+          placeholder="Optional · e.g. I confuse the product rule and chain rule. Show me when to use each." />
+      </label>
+      {reviewing && (
+        <div className="my-3">
+          <h5>{last ? "Finish the roadmap or keep practising?" : "Move to the next lesson or keep practising?"}</h5>
+          {road.mastered ? (
+            <button className="btn btn-success" disabled={busy} value="advance">
+              {last ? "Finish roadmap" : "Next lesson · " + road.steps[road.index + 1].title}
+            </button>
+          ) : (
+            <p className="mb-1">Reach the goal in both formats to {last ? "finish the roadmap" : "unlock the next lesson"}. Suggested next test · {road.phase}.</p>
+          )}
+          {last && road.mastered && <p className="small">Answers to any remaining doubts will appear in your final lesson notes.</p>}
+        </div>
+      )}
+      <div className="row g-2 my-2">
+        <label className="col-sm-4">Test format
+          <select name="phase" className="form-select" defaultValue={road.phase} disabled={!reviewing}>
+            <option value="MCQ">MCQ</option>
+            <option value="Summative">Summative (written)</option>
+          </select>
+        </label>
+        <label className="col-sm-4">Difficulty
+          <select name="difficulty" className="form-select" defaultValue={road.practice?.difficulty || "Adaptive"}>
+            {["Adaptive","Easy","Medium","Hard"].map(d => <option key={d}>{d}</option>)}
+          </select>
+        </label>
+        <label className="col-sm-4">Question style
+          <select name="style" className="form-select" defaultValue={road.practice?.style || "Mixed"}>
+            {["Mixed","Conceptual","Application","Problem solving","Case study"].map(d => <option key={d}>{d}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="small">Your doubts, choices and previous results guide the new notes and questions. Review the notes before starting.</p>
+      {busy && <p role="status">Please wait while your study plan updates…</p>}
+      <button disabled={busy} className="btn btn-primary" value="prepare">
+        {reviewing ? "Keep practising · Create notes and 10 questions" : "Prepare notes and 10 questions"}
+      </button>
+    </form>
+  );
+}
+
 export default function StudentWorkspace() {
   const [data, setData] = useState<Workspace>(),
     [error, setError] = useState(""),
@@ -168,6 +246,15 @@ export default function StudentWorkspace() {
       ? road.id
       : "";
   const moduleIndex = road?.index;
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) alert.current?.scrollIntoView({block: "center"});
+  }, [error]);
+  const lessonTop = useRef<HTMLHeadingElement>(null);
+  const lessonStatus = road?.status;
+  useEffect(() => {
+    if (moduleId && !attempt) lessonTop.current?.scrollIntoView({block: "start"});
+  }, [moduleId, moduleIndex, lessonStatus, attempt]);
   const videoQuery = lessonQuery(road);
   const chapterVideos = road?.chapterVideos || [];
   const lesson = road && moduleId && tab === "Roadmaps"
@@ -199,14 +286,16 @@ export default function StudentWorkspace() {
   return (
     <main className="container py-4">
       {data && !attempt && !data.roads.some(r => r.status === "active") && (
-        <AiTutor key={lesson ? lesson.roadId + ":" + lesson.index : "general"} lesson={lesson} />
+        <Suspense fallback={null}>
+          <AiTutor key={lesson ? lesson.roadId + ":" + lesson.index : "general"} lesson={lesson} />
+        </Suspense>
       )}
       <div
         ref={area}
         style={{ background: "white", overflow: "auto", padding: "1rem" }}
       >
         {error && (
-          <p role="alert" className="alert alert-danger">
+          <p ref={alert} role="alert" className="alert alert-danger">
             {error}
           </p>
         )}
@@ -214,7 +303,7 @@ export default function StudentWorkspace() {
         {attempt ? (
           <>
             <h1>Assessment</h1>
-            <p>Stay in fullscreen until you submit.</p>
+            <p>{attempt.items.length} questions · Stay in fullscreen until you submit.</p>
             {attempt.items.map((item, i) => (
               <fieldset key={i} className="border rounded p-3 mb-3">
                 <legend className="h6">Question {i + 1}</legend>
@@ -385,7 +474,12 @@ export default function StudentWorkspace() {
                       {road.steps.map((s, i) => (
                         <li key={i}>
                           {s.title}
-                          {i < road.index ? " · Completed" : ""}
+                          {i < road.index && (
+                            <details className="mb-2">
+                              <summary className="text-success">Completed · Review notes</summary>
+                              <MathText value={[s.notes, s.revisionNotes].filter(Boolean).join("\n\n")} />
+                            </details>
+                          )}
                         </li>
                       ))}
                     </ol>
@@ -396,15 +490,27 @@ export default function StudentWorkspace() {
                         {button("Check availability", refresh)}
                       </p>
                     ) : road.index >= road.steps.length ? (
-                      <p>Roadmap completed.</p>
+                      <p>Roadmap completed. Expand any completed lesson above to review its notes.</p>
                     ) : (
                       <>
-                        <h4>{road.steps[road.index].title}</h4>
+                        <h4 ref={lessonTop}>{road.steps[road.index].title}</h4>
+                        {road.status === "study" && road.reviewId &&
+                          <PracticeForm key={road.reviewId} road={road} busy={busy} run={run}
+                            result={data?.results.find(result => result.id === road.reviewId)} />}
                         <p>{road.steps[road.index].goal}</p>
+                        {road.steps[road.index].revisionNotes && (
+                          <section className="border-start border-primary border-3 ps-3 mb-3">
+                            <h5>Personalised revision notes</h5>
+                            <p className="small">{road.practice?.difficulty} · {road.practice?.style}</p>
+                            {road.practice?.doubts && <p>Your focus · {road.practice.doubts}</p>}
+                            <MathText value={road.steps[road.index].revisionNotes || ""} />
+                          </section>
+                        )}
+                        <h5>Lesson notes</h5>
                         <MathText value={road.steps[road.index].notes || ""} />
                         <button className="btn btn-outline-primary btn-sm mt-2 mb-4" onClick={() => {
                           const step = road.steps[road.index];
-                          printNotes(step.title, step.goal || "", step.notes || "").catch(() => setError("Could not print notes."));
+                          printNotes(step.title, step.goal || "", [step.notes,step.revisionNotes].filter(Boolean).join("\n\n")).catch(() => setError("Could not print notes."));
                         }}>Print / Save notes as PDF</button>
                         <div className="d-flex align-items-center justify-content-between mb-2">
                           <h5 className="mb-0">Study resources</h5>
@@ -489,7 +595,7 @@ export default function StudentWorkspace() {
                             </ul>
                           </div>
                         ))}
-                        <h4 className="mt-3">{road.phase} test</h4>
+                        {road.status !== "study" && <h4 className="mt-3">{road.phase} test</h4>}
                         <p>
                           Starting opens fullscreen. Switching tabs, minimizing,
                           leaving fullscreen or disconnecting for over 90
@@ -497,9 +603,7 @@ export default function StudentWorkspace() {
                           for four hours.
                         </p>
                         {road.status === "study" ? (
-                          button("Prepare test", () =>
-                            post(road.id + "/prepare"),
-                          )
+                          !road.reviewId && <PracticeForm key={road.id + road.index} road={road} busy={busy} run={run} />
                         ) : road.status === "ready" ? (
                           button("Enter fullscreen and start", () =>
                             start(road),

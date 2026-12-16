@@ -7,7 +7,7 @@ const path = require("node:path");
 test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock only interrupted attempts", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccp8-students-"));
   process.env.STUDENT_DB = path.join(dir, "students.sqlite");
-  let tutorInput, pauseTutor;
+  let tutorInput, pauseTutor, setNumber = 0, requested, size = 10;
   const gemini = require("../lib/gemini.cjs");
   t.mock.method(gemini, "requestJson", async ({ responseSchema, input }) => {
     const keys = responseSchema.properties;
@@ -27,11 +27,14 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
         },
       };
     if (keys.items) {
-      const mcq = input[0].text.includes('"phase":"MCQ"');
+      requested = JSON.parse(input[0].text.split("\n").at(-1));
+      const mcq = requested.phase === "MCQ";
+      setNumber++;
       return {
         result: {
-          items: [1, 2, 3].map((i) => ({
-            prompt: "Question " + i,
+          notes: "New notes " + setNumber,
+          items: Array.from({length:size}, (_, i) => ({
+            prompt: "Question " + i + " set " + setNumber,
             key: "A",
             options: mcq ? ["A", "B", "C", "D"] : [],
           })),
@@ -39,7 +42,7 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
       };
     }
     if (keys.marks)
-      return { result: { marks: [1, 1, 1], feedback: "Mastered" } };
+      return { result: { marks: Array(10).fill(1), feedback: "Mastered" } };
     return { result: { goal: "Adjusted goal", notes: "Adjusted practice" } };
   });
   const store = require("../dist/services/studentStore");
@@ -104,8 +107,26 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
   assert.match(tutorInput, /Tamil/);
   assert.match(tutorInput, /Unit 1/);
   assert.doesNotMatch(tutorInput, /Unit 2|a@test/);
-  for (const phase of ["MCQ", "Summative"]) {
-    assert.equal((await post(road + "/prepare")).status, 200);
+  const current = async () => (await dashboard()).roads[0];
+  const options = async () => {
+    const r = await current();
+    return {index:r.index, reviewId:r.reviewId};
+  };
+  size = 3;
+  assert.equal((await post(road + "/prepare", await options())).status, 400);
+  assert.equal((await current()).status, "study");
+  size = 10;
+  assert.equal((await post(road + "/prepare", { index:0, phase:"Summative" })).status, 400);
+  let round = 0;
+  for (const phase of ["MCQ", "MCQ", "Summative", "MCQ"]) {
+    round++;
+    const prefs = {...await options(), phase, difficulty:"Medium", style:"Application", doubts:"Explain union"};
+    assert.equal((await post(road + "/prepare", prefs)).status, 200);
+    assert.equal(requested.practice.doubts, "Explain union");
+    assert.equal(requested.practice.style, "Application");
+    assert.equal(requested.practice.difficulty, "Medium");
+    assert.equal((await current()).steps[0].revisionNotes, "New notes " + setNumber);
+    assert.equal((await current()).steps[0].notes, "Practice");
     const started = Promise.withResolvers(), resume = Promise.withResolvers();
     pauseTutor = () => { started.resolve(); return resume.promise; };
     const pending = post("/tutor", chat);
@@ -118,26 +139,35 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
     pauseTutor = undefined;
     assert.equal((await post("/tutor", { question: "Help" })).status, 400);
     assert.equal((await post("/tutor", { ...chat, roadId: d.roads[1].id })).status, 400);
+    assert.equal(a.items.length,10);
     assert.equal(a.items[0].key, undefined);
     assert.equal(
-      (await post(road + "/submit", { testId: a.id, answers: ["A", "A", "A"] }))
+      (await post(road + "/submit", { testId: a.id, answers: Array.from({length:10},(_,i)=> i < (round === 1 ? 7 : 8) ? "A" : "B") }))
         .status,
       200,
     );
     assert.equal((await post(road + "/grade")).status, 200);
     assert.equal((await dashboard()).results[0].kind, phase);
+    assert.equal((await current()).index,0);
+    assert.equal((await current()).mastered,round >= 3);
+    if (round < 3) assert.equal((await post(road + "/advance",await options())).status,400);
   }
-  assert.equal((await dashboard()).roads[0].index, 1);
-  await post(road + "/prepare");
+  const go = {...await options(), doubts:"How does this connect?"};
+  assert.equal((await post(road + "/advance", go)).status,200);
+  assert.equal((await post(road + "/advance", go)).status,400);
+  assert.equal((await current()).index, 1);
+  assert.deepEqual((await current()).scores,{});
+  assert.match((await current()).steps[1].notes,/Adjusted practice/);
+  await post(road + "/prepare",await options());
   const attempt = await post(road + "/start").then((r) => r.json());
   await post(road + "/violate", { testId: attempt.id });
   assert.ok((await dashboard()).roads[0].lockedUntil > Date.now() + 14390000);
   assert.equal((await post(road + "/prepare")).status, 400);
-  assert.equal((await post(other + "/prepare")).status, 200);
+  assert.equal((await post(other + "/prepare",{index:0})).status, 200);
   await post(other + "/start");
   store.change("a@test", (s) => {
     s.roads[1].test.heartbeat = Date.now() - 100000;
   });
   assert.ok((await dashboard()).roads[1].lockedUntil > Date.now());
-  assert.equal((await dashboard()).results.length, 4);
+  assert.equal((await dashboard()).results.length, 6);
 });

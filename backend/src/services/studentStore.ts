@@ -7,6 +7,7 @@ export interface Step {
   title: string;
   goal: string;
   notes: string;
+  revisionNotes?: string;
 }
 export interface Item {
   prompt: string;
@@ -22,7 +23,16 @@ export interface Test {
   started: number;
   answers?: string[];
 }
+export interface Practice {
+  difficulty: string;
+  style: string;
+  doubts: string;
+}
 export interface Road {
+  reviewId?: string;
+  scores?: Partial<Record<Test["kind"], number>>;
+  practice?: Practice;
+  recentPrompts?: string[];
   id: string;
   topic: string;
   language: string;

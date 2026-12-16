@@ -1,5 +1,5 @@
 import { requestJson } from "../../lib/gemini.cjs";
-import type { Road, Result, Step, Item } from "./studentStore";
+import type { Road, Result, Step, Practice } from "./studentStore";
 const str = { type: "string" };
 const list = (items: unknown) => ({ type: "array", items });
 const object = (properties: Record<string, unknown>) => ({
@@ -31,7 +31,7 @@ export function label(value: unknown, max = 200): string {
 }
 export async function plan(data: unknown): Promise<Step[]> {
   const result = await ask(
-    "Design 3–6 sequential study modules for this learner. For focus give a short, specific searchable concept phrase for this lesson without unit numbers, search operators or generic introductions. Each needs an objective and self-contained study notes with key definitions, a step-by-step worked example, a common mistake and a self-check. Adapt workload to available minutes and starting knowledge.",
+    "Design 3–6 sequential study modules for this learner. For focus give a short, specific searchable concept phrase for this lesson without unit numbers, search operators or generic introductions. Each lesson needs a clear objective and detailed self-contained notes in the requested language. Cover every subtopic. Use short sections separated by blank lines with definitions, reasoning, two fully worked examples from basic to applied, common mistakes with corrections and self-checks with explanations. Aim for 400–600 words per lesson. Use plain text headings. Adapt workload to available minutes and starting knowledge.",
     data,
     object({ steps: list(object({ title: str, focus: str, goal: str, notes: str })) }),
   );
@@ -45,10 +45,23 @@ export async function plan(data: unknown): Promise<Step[]> {
     title: label(s.title),
     focus: s.focus ? label(s.focus, 120) : undefined,
     goal: label(s.goal, 1000),
-    notes: label(s.notes, 8000),
+    notes: label(s.notes, 16000),
   }));
 }
-export async function questions(r: Road, results: Result[]): Promise<Item[]> {
+export const count = 10;
+export const target = 8;
+export function mastered(r: Road) {
+  return (r.scores?.MCQ ?? 0) >= target && (r.scores?.Summative ?? 0) >= target;
+}
+export function preferences(body: Record<string, unknown>): Practice {
+  const {difficulty = "Adaptive", style = "Mixed", doubts = ""} = body;
+  if (typeof difficulty !== "string" || !["Adaptive","Easy","Medium","Hard"].includes(difficulty)
+      || typeof style !== "string" || !["Mixed","Conceptual","Application","Problem solving","Case study"].includes(style)
+      || typeof doubts !== "string" || doubts.length > 1500)
+    throw Error("Invalid practice preferences.");
+  return {difficulty, style, doubts: doubts.trim()};
+}
+export async function questions(r: Road, results: Result[], practice: Practice) {
   const data = {
     topic: r.topic,
     language: r.language,
@@ -56,20 +69,28 @@ export async function questions(r: Road, results: Result[]): Promise<Item[]> {
     dailyMinutes: r.minutes,
     step: r.steps[r.index],
     phase: r.phase,
-    history: results.filter((x) => x.road === r.id).slice(0, 8),
+    practice,
+    avoidRepeating: r.recentPrompts,
+    history: results.filter(x => x.road === r.id && x.score !== null).slice(0, 4)
+      .map(({title,kind,score,max,feedback,duration}) => ({title,kind,score,max,feedback:feedback.slice(0,3000),duration})),
   };
-  const { items } = await ask(
-    "Generate 3–5 questions for this module. Adapt difficulty to prior scores, feedback and time spent. For MCQ supply exactly four distinct choices and key equal to one choice. For summative use written application problems, empty options and a model answer.",
+  const { items, notes } = await ask(
+    "Generate exactly 10 distinct, fresh questions for this lesson. Match practice.style and practice.difficulty. If Adaptive, infer difficulty from scores, feedback and pace. Target mistakes and the learner's doubts while covering the lesson. In notes, first answer any doubts directly, then teach the relevant concepts step by step with two worked examples, common errors and self-checks. Write detailed revision notes (350–600 words, plain text sections) in the requested language. Use different examples from the test and never reveal test questions or keys in notes. For MCQ supply exactly four distinct choices and key equal to one choice. For summative use written questions in the requested style, empty options and a model answer.",
     data,
     object({
-      items: list(object({ prompt: str, options: list(str), key: str })),
+      notes: str,
+      items: { ...list(object({ prompt: str, options: list(str), key: str })), minItems: count, maxItems: count },
     }),
   );
-  if (!Array.isArray(items) || items.length < 3 || items.length > 5)
+  if (!Array.isArray(items) || items.length !== count)
     throw Error("Incomplete assessment.");
-  return items.map((i) => {
+  const seen = new Set((r.recentPrompts || []).map(p => p.trim().replace(/\s+/g," ")));
+  const validated = items.map((i) => {
     const prompt = label(i.prompt, 4000),
       key = label(i.key, 4000);
+    const normalized = prompt.replace(/\s+/g," ");
+    if (seen.has(normalized)) throw Error("Repeated question. Prepare a fresh set.");
+    seen.add(normalized);
     if (!Array.isArray(i.options)) throw Error("Invalid assessment options.");
     const options: string[] = i.options.map((o: unknown) => label(o, 1000));
     if (
@@ -81,6 +102,7 @@ export async function questions(r: Road, results: Result[]): Promise<Item[]> {
       throw Error("Invalid MCQ key.");
     return { prompt, key, options: r.phase === "MCQ" ? options : [] };
   });
+  return {items: validated, notes: label(notes,16000)};
 }
 export async function mark(r: Road) {
   const t = r.test!,
@@ -111,34 +133,14 @@ export async function mark(r: Road) {
   };
 }
 
-export async function adapt(
-  r: Road,
-  step: Step,
-  feedback: string,
-  fraction: number,
-): Promise<Step> {
-  const { goal, notes } = await ask(
-    "Revise this learning module for the learner. Use the observed score, specific feedback, assessment duration, daily time and initial knowledge. For gaps give a simpler example and focused practice. For mastery adjust depth and workload. Keep the module title and objective in scope.",
-    {
-      topic: r.topic,
-      language: r.language,
-      level: r.level,
-      dailyMinutes: r.minutes,
-      assessmentSeconds: Math.round(
-        (r.test!.heartbeat - r.test!.started) / 1000,
-      ),
-      step,
-      feedback,
-      fraction,
-    },
-    object({ goal: str, notes: str }),
+export async function bridge(r: Road, doubts: string) {
+  const { notes } = await ask(
+    "First resolve the learner's doubts about the previous lesson. Then connect them to the next lesson with a worked example. If no next lesson is supplied, finish with a worked recap of the current lesson. Use the learning language. Do not change the syllabus.",
+    { topic: r.topic, language: r.language, previous: r.steps[r.index].title,
+      next: r.steps[r.index+1]?.title, doubts },
+    object({notes: str}),
   );
-  return {
-    title: step.title,
-    focus: step.focus,
-    goal: label(goal, 1000),
-    notes: label(notes, 8000),
-  };
+  return label(notes, 6000);
 }
 
 export async function tutor(r: Road | undefined, body: Record<string, unknown>) {
