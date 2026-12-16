@@ -309,7 +309,7 @@ export default function StudentWorkspace() {
                 <legend className="h6">Question {i + 1}</legend>
                 <MathText value={item.prompt} />
                 {item.options.length ? (
-                  item.options.map((o) => (
+                  item.options.map((o, optionIndex) => (
                     <label key={o} className="d-flex gap-2">
                       <input
                         type="radio"
@@ -319,6 +319,7 @@ export default function StudentWorkspace() {
                           setAnswers(answers.map((a, k) => (k === i ? o : a)))
                         }
                       />
+                      <strong>{String.fromCharCode(65 + optionIndex)}.</strong>
                       <MathText value={o} />
                     </label>
                   ))

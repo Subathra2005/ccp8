@@ -1,5 +1,5 @@
 import { requestJson } from "../../lib/gemini.cjs";
-import type { Road, Result, Step, Practice } from "./studentStore";
+import type { Road, Result, Step, Practice, Item, Test } from "./studentStore";
 const str = { type: "string" };
 const list = (items: unknown) => ({ type: "array", items });
 const object = (properties: Record<string, unknown>) => ({
@@ -31,7 +31,7 @@ export function label(value: unknown, max = 200): string {
 }
 export async function plan(data: unknown): Promise<Step[]> {
   const result = await ask(
-    "Design 3–6 sequential study modules for this learner. For focus give a short, specific searchable concept phrase for this lesson without unit numbers, search operators or generic introductions. Each lesson needs a clear objective and detailed self-contained notes in the requested language. Cover every subtopic. Use short sections separated by blank lines with definitions, reasoning, two fully worked examples from basic to applied, common mistakes with corrections and self-checks with explanations. Aim for 400–600 words per lesson. Use plain text headings. Adapt workload to available minutes and starting knowledge.",
+    "Design 3–6 sequential study modules for this learner. For focus give a short, specific searchable concept phrase for this lesson without unit numbers, search operators or generic introductions. Each lesson needs a clear objective and detailed self-contained notes in the requested language. Cover every subtopic. Use short sections separated by blank lines with definitions, reasoning, two fully worked examples from basic to applied, common mistakes with corrections and self-checks with explanations. Each self-check must be standalone. Include all referenced statements, data and choices in the notes. Aim for 400–600 words per lesson. Use plain text headings. Adapt workload to available minutes and starting knowledge.",
     data,
     object({ steps: list(object({ title: str, focus: str, goal: str, notes: str })) }),
   );
@@ -61,6 +61,31 @@ export function preferences(body: Record<string, unknown>): Practice {
     throw Error("Invalid practice preferences.");
   return {difficulty, style, doubts: doubts.trim()};
 }
+function incomplete(item: Item, kind: Test["kind"]) {
+  if (kind === "MCQ") {
+    const options = item.options.map(v => v.trim().replace(/\s+/g, " "));
+    const labelsOnly = options.every(v =>
+      /^(?:option\s*)?\(?[a-d1-4]\)?[.:]?$/i.test(v));
+    const asksForStatements = /\b(?:statements?|identities|expressions|equations|properties)\b/i.test(item.prompt);
+    return options.length !== 4 || new Set(options).size !== 4 ||
+      !item.options.includes(item.key) || (labelsOnly && asksForStatements && !hasList(item.prompt));
+  }
+  // A written response has no option controls. Reject dangling selection prompts
+  // while allowing tasks that include their own numbered statements.
+  return item.options.length > 0 ||
+    (/\b(?:which (?:one |two )?of (?:the )?(?:following|these)|which (?:of these )?statements? (?:is|are)|(?:choose|select|pick) (?:the |a |all )?(?:correct|incorrect|true|false|best|appropriate) (?:answer|option|statement)|(?:statements|options) (?:below|above))\b/i.test(item.prompt) &&
+      !hasList(item.prompt));
+}
+
+function hasList(prompt: string) {
+  return (prompt.match(/(?:^|\s)\(?[a-d1-4iv]{1,3}[.)]\s+/gim) || []).length >= 2;
+}
+
+export function needsReplacement(test?: Test) {
+  return test?.status === "ready" && (test.items.length !== count ||
+    test.items.some(item => incomplete(item, test.kind)));
+}
+
 export async function questions(r: Road, results: Result[], practice: Practice) {
   const data = {
     topic: r.topic,
@@ -74,12 +99,19 @@ export async function questions(r: Road, results: Result[], practice: Practice) 
     history: results.filter(x => x.road === r.id && x.score !== null).slice(0, 4)
       .map(({title,kind,score,max,feedback,duration}) => ({title,kind,score,max,feedback:feedback.slice(0,3000),duration})),
   };
+  const mcq = r.phase === "MCQ";
+  const itemSchema = mcq
+    ? object({ prompt: str, options: { ...list(str), minItems: 4, maxItems: 4 }, key: str })
+    : object({ prompt: str, key: str });
+  const format = mcq
+    ? "For each MCQ put four distinct, complete answer statements in options. Never supply just option letters or numbers. Put every referenced premise in the prompt. The key must exactly equal one option."
+    : "Write only standalone, open-ended questions requiring a written response. Include all data and statements in each prompt. Never ask which of the following, refer to absent options, or request a selection. For example, ask the learner to prove a specific set identity. Supply a model answer in key.";
   const { items, notes } = await ask(
-    "Generate exactly 10 distinct, fresh questions for this lesson. Match practice.style and practice.difficulty. If Adaptive, infer difficulty from scores, feedback and pace. Target mistakes and the learner's doubts while covering the lesson. In notes, first answer any doubts directly, then teach the relevant concepts step by step with two worked examples, common errors and self-checks. Write detailed revision notes (350–600 words, plain text sections) in the requested language. Use different examples from the test and never reveal test questions or keys in notes. For MCQ supply exactly four distinct choices and key equal to one choice. For summative use written questions in the requested style, empty options and a model answer.",
+    "Generate exactly 10 distinct, fresh questions for this lesson. Match practice.style and practice.difficulty. If Adaptive, infer difficulty from scores, feedback and pace. Target mistakes and the learner's doubts while covering the lesson. In notes, first answer any doubts directly, then teach the relevant concepts step by step with two worked examples, common errors and self-checks. Write detailed revision notes (350–600 words, plain text sections) in the requested language. Use different examples from the test and never reveal test questions or keys in notes. Make each self-check standalone with all required information. " + format,
     data,
     object({
       notes: str,
-      items: { ...list(object({ prompt: str, options: list(str), key: str })), minItems: count, maxItems: count },
+      items: { ...list(itemSchema), minItems: count, maxItems: count },
     }),
   );
   if (!Array.isArray(items) || items.length !== count)
@@ -91,16 +123,13 @@ export async function questions(r: Road, results: Result[], practice: Practice) 
     const normalized = prompt.replace(/\s+/g," ");
     if (seen.has(normalized)) throw Error("Repeated question. Prepare a fresh set.");
     seen.add(normalized);
-    if (!Array.isArray(i.options)) throw Error("Invalid assessment options.");
-    const options: string[] = i.options.map((o: unknown) => label(o, 1000));
-    if (
-      r.phase === "MCQ" &&
-      (new Set(options).size !== 4 ||
-        options.length !== 4 ||
-        !options.includes(key))
-    )
-      throw Error("Invalid MCQ key.");
-    return { prompt, key, options: r.phase === "MCQ" ? options : [] };
+    const raw = !mcq && i.options === undefined ? [] : i.options;
+    if (!Array.isArray(raw)) throw Error("Invalid assessment options.");
+    const options: string[] = raw.map((o: unknown) => label(o, 1000));
+    const item = { prompt, key, options };
+    if (incomplete(item, r.phase))
+      throw Error("A question has missing or invalid choices. Please prepare a fresh set.");
+    return item;
   });
   return {items: validated, notes: label(notes,16000)};
 }
@@ -108,16 +137,26 @@ export async function mark(r: Road) {
   const t = r.test!,
     answers = t.answers!;
   if (t.kind === "MCQ") {
-    const wrong = t.items.filter((item, i) => item.key !== answers[i]);
+    const wrong = t.items.flatMap((item, i) => {
+      if (item.key === answers[i]) return [];
+      const choices = item.options.map((option, j) =>
+        String.fromCharCode(65 + j) + ". " + option);
+      return [[
+        "Question " + (i + 1) + " · " + item.prompt,
+        ...choices,
+        "Your answer · " + (answers[i] || "Unanswered"),
+        "Correct answer · " + item.key,
+      ].join("\n")];
+    });
     return {
       score: t.items.length - wrong.length,
       feedback: wrong.length
-        ? "Revisit: " + wrong.map((i) => i.prompt).join(" • ")
+        ? "Review missed questions\n\n" + wrong.join("\n\n")
         : "All answers correct.",
     };
   }
   const { marks, feedback } = await ask(
-    "Grade each written response against its model answer, allowing equivalent correct answers. Award 0 or 1 per response in order. Give specific feedback for the next study session.",
+    "Grade each written response against its model answer, allowing equivalent correct answers. Award 0 or 1 per response in order. Give specific feedback for the next study session. Include all needed statements when quoting a question.",
     { language: r.language, items: t.items, answers },
     object({ marks: list({ type: "integer", enum: [0, 1] }), feedback: str }),
   );

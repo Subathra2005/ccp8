@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { rm } from "node:fs/promises";
 import { change, history, lock, state, Road } from "../services/studentStore";
 import {
-  bridge, count, mastered, preferences, target,
+  bridge, count, mastered, needsReplacement, preferences, target,
   label,
   mark,
   plan,
@@ -59,7 +59,7 @@ router.get("/", (_req, res) => {
             ? step
             : { title: step.title },
         ),
-        status: r.test?.status === "ready" && r.test.items.length !== count
+        status: needsReplacement(r.test)
           ? "study" : r.test?.status || "study",
         testId: r.test?.id,
       })),
@@ -274,7 +274,7 @@ router.post("/:id/:action", async (req, res) => {
       .json({ message: "An operation is already running." });
   busy.add(id);
   try {
-    const legacyReady = r.test?.status === "ready" && r.test.items.length !== count;
+    const replaceReady = needsReplacement(r.test);
     if ((action === "prepare" || action === "advance") &&
         (req.body?.reviewId !== r.reviewId || req.body?.index !== r.index))
       throw Error("Lesson changed. Refresh and try again.");
@@ -293,7 +293,7 @@ router.post("/:id/:action", async (req, res) => {
         delete x.practice;
         delete x.recentPrompts;
       });
-    } else if (action === "prepare" && (!r.test || legacyReady)) {
+    } else if (action === "prepare" && (!r.test || replaceReady)) {
       const phase = req.body.phase ?? r.phase;
       if (!["MCQ","Summative"].includes(phase) || (!r.reviewId && phase !== r.phase))
         throw Error("Choose an available test format.");
@@ -312,7 +312,7 @@ router.post("/:id/:action", async (req, res) => {
           heartbeat: 0,
         };
       });
-    } else if (action === "start" && !legacyReady && r.test?.status === "ready") {
+    } else if (action === "start" && !replaceReady && r.test?.status === "ready") {
       update((x) => {
         x.test!.status = "active";
         x.test!.started = x.test!.heartbeat = Date.now();
