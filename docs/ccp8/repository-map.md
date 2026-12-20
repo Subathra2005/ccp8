@@ -24,6 +24,7 @@ Current CCP8 source inventory. Generated dependencies/build outputs, private cre
 | `backend/src/services/geminiService.ts` | Private-key check, approved-rubric adapter, nullable results, usage and errors. |
 | `backend/src/services/jobStore.ts` | In-memory session/job queue, UUIDs, two-hour expiry and temporary files. |
 | `backend/src/services/pdfService.ts` | PDF header and page-count checks using pdfinfo; no image rendering. |
+| `backend/src/services/keyImport.ts` | Gemini PDF and photo conversion to validated TXT. |
 | `backend/src/services/textKeyService.ts` | Structured TXT parsing, subpart grouping, source split-ups and flexible marking policy. |
 | `backend/src/types/evaluation.ts` | Duplicated backend/frontend rubric, nullable evaluation and batch types; keep aligned. |
 | `backend/src/utils/rubric.ts` | Validate IDs, criterion sums, fixed paper total and disjoint equal-mark choices. |

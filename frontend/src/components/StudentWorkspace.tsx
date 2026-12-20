@@ -13,6 +13,8 @@ interface Road {
   video: string;
   chapterVideos?: { title: string; url: string }[];
   phase: string;
+  levels: string[];
+  canExtend?:boolean;
   target: number;
   scores: { MCQ?: number; Summative?: number };
   reviewId?: string;
@@ -21,7 +23,7 @@ interface Road {
   lockedUntil: number;
   status: string;
   testId?: string;
-  steps: { title: string; focus?: string; notes?: string; revisionNotes?: string; goal?: string }[];
+  steps: { stage?:number; completion?:string; title: string; focus?: string; notes?: string; revisionNotes?: string; goal?: string }[];
 }
 interface Result {
   id: string;
@@ -60,7 +62,7 @@ function lessonQuery(road?: Road) {
   return encodeURIComponent([road.topic, step?.focus || step?.title, road.language].filter(Boolean).join(" "));
 }
 function MathText({ value }: { value: string }) {
-  return <div dangerouslySetInnerHTML={{ __html: mathHtml(value) }} />;
+  return <div className="math-content" dangerouslySetInnerHTML={{ __html: mathHtml(value) }} />;
 }
 const post = <T,>(path: string, data: unknown = {}) =>
   api<T>("/student/" + path, {
@@ -76,10 +78,15 @@ function PracticeForm({road, result, busy, run}: {
 }) {
   const last = road.index === road.steps.length - 1;
   const reviewing = !!road.reviewId;
+  const [feedback,setFeedback] = useState("");
+  const stage = road.steps[road.index].stage ?? 0;
+  const next = road.levels[stage+1];
+  const advance = feedback === "scope" || (road.mastered && ["easy","right"].includes(feedback));
+  const moveUp = reviewing && next && (feedback==="easy" || (feedback==="right" && (result?.score??0)>=road.target));
   return (
     <form className="border rounded p-3 my-3 bg-light" onSubmit={event => {
       event.preventDefault();
-      const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "prepare";
+      const action = advance ? "advance" : "prepare";
       const values = Object.fromEntries(new FormData(event.currentTarget));
       run(() => post(road.id + "/" + action, {
         ...values, index: road.index, reviewId: road.reviewId,
@@ -91,50 +98,29 @@ function PracticeForm({road, result, busy, run}: {
           <MathText value={result.feedback} />
         </>
       )}
-      <p className="mt-2 mb-1">
-        <strong>Mastery goal</strong> · Score at least {road.target}/10 on your latest test in each format.
-      </p>
-      <p>MCQ · {road.scores.MCQ ?? "–"}/10 &nbsp; Written · {road.scores.Summative ?? "–"}/10</p>
+      {reviewing && <fieldset className="my-3">
+        <legend className="h5">How did this test feel?</legend>
+        {[
+          ["easy", next ? "Too easy · go straight to " + next : "Too easy"],
+          ["right", "Just right · use my score"],
+          ["hard", "Too difficult · explain and practise this level again"],
+          ["scope", "Outside my syllabus · finish this lesson within my scope"]
+        ].map(([value,label]) => <label key={value} className="d-block mb-2">
+          <input type="radio" required name="feedback" value={value} checked={feedback===value}
+            onChange={()=>setFeedback(value)} /> {label}
+        </label>)}
+        <small>Just right moves you on at {road.target}/10. Written mastery requires {road.target}/10. Finishing within your syllabus keeps your scores.</small>
+      </fieldset>}
       <label className="w-100">
         {reviewing ? "What doubts do you still have?" : "What would you like to focus on?"}
         <textarea name="doubts" className="form-control mt-1" rows={2} maxLength={1500}
           placeholder="Optional · e.g. I confuse the product rule and chain rule. Show me when to use each." />
       </label>
-      {reviewing && (
-        <div className="my-3">
-          <h5>{last ? "Finish the roadmap or keep practising?" : "Move to the next lesson or keep practising?"}</h5>
-          {road.mastered ? (
-            <button className="btn btn-success" disabled={busy} value="advance">
-              {last ? "Finish roadmap" : "Next lesson · " + road.steps[road.index + 1].title}
-            </button>
-          ) : (
-            <p className="mb-1">Reach the goal in both formats to {last ? "finish the roadmap" : "unlock the next lesson"}. Suggested next test · {road.phase}.</p>
-          )}
-          {last && road.mastered && <p className="small">Answers to any remaining doubts will appear in your final lesson notes.</p>}
-        </div>
-      )}
-      <div className="row g-2 my-2">
-        <label className="col-sm-4">Test format
-          <select name="phase" className="form-select" defaultValue={road.phase} disabled={!reviewing}>
-            <option value="MCQ">MCQ</option>
-            <option value="Summative">Summative (written)</option>
-          </select>
-        </label>
-        <label className="col-sm-4">Difficulty
-          <select name="difficulty" className="form-select" defaultValue={road.practice?.difficulty || "Adaptive"}>
-            {["Adaptive","Easy","Medium","Hard"].map(d => <option key={d}>{d}</option>)}
-          </select>
-        </label>
-        <label className="col-sm-4">Question style
-          <select name="style" className="form-select" defaultValue={road.practice?.style || "Mixed"}>
-            {["Mixed","Conceptual","Application","Problem solving","Case study"].map(d => <option key={d}>{d}</option>)}
-          </select>
-        </label>
-      </div>
-      <p className="small">Your doubts, choices and previous results guide the new notes and questions. Review the notes before starting.</p>
-      {busy && <p role="status">Please wait while your study plan updates…</p>}
-      <button disabled={busy} className="btn btn-primary" value="prepare">
-        {reviewing ? "Keep practising · Create notes and 10 questions" : "Prepare notes and 10 questions"}
+      {busy && <p role="status">Updating your study plan…</p>}
+      <button disabled={busy || (reviewing && !feedback)} className="btn btn-primary mt-3">
+        {advance ? (last ? "Finish roadmap" : "Next lesson · " + road.steps[road.index+1].title)
+          : reviewing && !feedback ? "Choose feedback to continue"
+          : "Prepare notes and 10 questions · " + (moveUp ? next : road.levels[stage])}
       </button>
     </form>
   );
@@ -471,13 +457,17 @@ export default function StudentWorkspace() {
                 {road && (
                   <section className="card card-body">
                     <h3>{road.topic}</h3>
+                    {road.canExtend && <div className="alert alert-info">
+                      Keep your completed lessons and current progress. Replace upcoming limits lessons with five derivative lessons.
+                      <div>{button("Add differentiation lessons", async () => {await post(road.id + "/extend"); setLinks([]);})}</div>
+                    </div>}
                     <ol>
                       {road.steps.map((s, i) => (
                         <li key={i}>
                           {s.title}
                           {i < road.index && (
                             <details className="mb-2">
-                              <summary className="text-success">Completed · Review notes</summary>
+                              <summary className="text-success">Completed {s.completion && "· " + s.completion} · Review notes</summary>
                               <MathText value={[s.notes, s.revisionNotes].filter(Boolean).join("\n\n")} />
                             </details>
                           )}
@@ -495,10 +485,12 @@ export default function StudentWorkspace() {
                     ) : (
                       <>
                         <h4 ref={lessonTop}>{road.steps[road.index].title}</h4>
+                        <p className="small">{road.levels.map((name,i)=>
+                          <span key={i}>{i>0 && " → "}{i===(road.steps[road.index].stage??0) ? <strong className="text-primary">{name}</strong> : name}</span>)}</p>
                         {road.status === "study" && road.reviewId &&
                           <PracticeForm key={road.reviewId} road={road} busy={busy} run={run}
                             result={data?.results.find(result => result.id === road.reviewId)} />}
-                        <p>{road.steps[road.index].goal}</p>
+                        <MathText value={road.steps[road.index].goal || ""} />
                         {road.steps[road.index].revisionNotes && (
                           <section className="border-start border-primary border-3 ps-3 mb-3">
                             <h5>Personalised revision notes</h5>

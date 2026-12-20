@@ -12,7 +12,7 @@ export interface Session {
   keyFile: string;
   pages: number;
   rubric?: Rubric;
-  draft?: {rubric:Rubric;warnings:string[]};
+  draft?: {convertedText?:string;rubric:Rubric;warnings:string[]};
   batches?: string[];
   filenames?:Record<string,string>;
   deliveries?: {worksheetId:string;recipient:string;date:number}[];

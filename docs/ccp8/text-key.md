@@ -1,6 +1,6 @@
 # Structured TXT answer keys
 
-Key upload accepts UTF-8 `.txt`, at most 1 MiB. Arbitrary prose keys are not supported: no model is used to invent a schema. Student uploads remain handwritten PDFs. The existing `/api/schemes/extract` job envelope and approval endpoint are retained.
+Key upload accepts UTF-8 `.txt`, at most 1 MiB. PDF (up to 30 pages), JPG and PNG keys up to 10 MiB go to Gemini for conversion into the same structured TXT. Download the conversion before edits. Check every symbol and split before approval. See the [sample](../../frontend/public/CCP8-Answer-Key.txt) and [template](../../frontend/public/CCP8-Teacher-Template.txt). Student uploads remain handwritten PDFs. The existing `/api/schemes/extract` job envelope and approval endpoint are retained.
 
 Example:
 

@@ -10,7 +10,7 @@ The frontend defaults to same-origin `/api`. All grading and worksheet routes re
 | POST | `/api/auth/login` | JSON `{email,password,role}` | 200 `{account:{email,role}}` and HttpOnly cookie |
 | GET | `/api/auth/session` | Session cookie if signed in | 200 `{account}`, with null when signed out |
 | POST | `/api/auth/logout` | Session cookie if signed in | 200 `{account:null}` and cookie cleared |
-| POST | `/api/schemes/extract` | Multipart single `answerKey` TXT (1 MiB) | 202 `{success:true,jobId}` |
+| POST | `/api/schemes/extract` | Multipart single `answerKey` TXT (1 MiB) or PDF/JPG/PNG (10 MiB) | 202 `{success:true,jobId}` |
 | GET | `/api/jobs/:id` | Job UUID | 200 `{success:true,id,status,message,data?,expires}`; 404 if expired/missing |
 | POST | `/api/schemes/:id/approve` | JSON `{rubric,confirmed:true}` | 200 `{success:true,sessionId,rubric}` |
 | POST | `/api/evaluate` | Multipart `sessionId` and 1–10 `answerSheets` PDFs | 202 `{success:true,jobId}` |
@@ -105,6 +105,6 @@ Rubric metadata optionally includes subject, classLevel, board, syllabus, langua
 
 ## Lesson assessment and progression
 
-POST /api/student/:id/prepare accepts the current zero-based index and reviewId from the student dashboard (omit reviewId before the first grade). Optional fields include phase (MCQ or Summative), doubts up to 1500 characters, difficulty (Adaptive, Easy, Medium, Hard) and style (Mixed, Conceptual, Application, Problem solving, Case study). Start with the assigned phase. Once graded, either format is available. A successful request stores revisionNotes and exactly ten questions. Keys remain server-side. Grading updates the latest scores by format, suggested phase and reviewId without advancing.
+POST /api/student/:id/prepare takes index, optional doubts and, after grading, reviewId and feedback (easy, right, hard). The server chooses the skill, format and difficulty. Easy advances a practice level immediately. Right requires 8/10 to move on. Hard repeats with support. Only the final level is written. Keys stay server-side.
 
-POST /api/student/:id/advance takes index, reviewId and optional doubts. The server checks the current lesson, absence of a pending test, lock and latest score of at least 8/10 in both formats. It advances one lesson or completes the roadmap. A stale submission cannot advance twice.
+POST /api/student/:id/advance takes index, reviewId, optional doubts and feedback. Use right or easy after passing the written test, or scope to finish within syllabus without changing scores. Stale reviews, pending tests and locked lessons cannot advance.

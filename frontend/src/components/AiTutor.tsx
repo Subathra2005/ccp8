@@ -60,8 +60,8 @@ export default function AiTutor({ lesson }: { lesson?: Lesson }) {
             )}
             {turns.map((t, i) => (
               <div key={i}>
-                <p className="bg-primary-subtle rounded p-2 ms-4">{t.question}</p>
-                <div className="mb-3" dangerouslySetInnerHTML={{ __html: mathHtml(t.answer) }} />
+                <div className="math-content bg-primary-subtle rounded p-2 ms-4" dangerouslySetInnerHTML={{__html:mathHtml(t.question)}} />
+                <div className="math-content mb-3" dangerouslySetInnerHTML={{ __html: mathHtml(t.answer) }} />
               </div>
             ))}
             {waiting && <p role="status">Thinking…</p>}

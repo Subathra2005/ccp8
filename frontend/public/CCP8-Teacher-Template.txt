@@ -1,0 +1,30 @@
+[Exam title]
+SUBJECT: [Subject]
+CLASS: [Class]
+BOARD: [Board or university]
+LANGUAGE: English
+TOTAL_MARKS: 5
+RECORD_COUNT: 2
+INTERNAL_CHOICES: none
+
+BEGIN_RECORD: Q01
+QUESTION_NUMBER: 1
+LESSON: [Lesson name]
+SUBTOPIC: [Skill tested]
+MARKS: 1
+QUESTION: [Enter the complete MCQ]
+OPTIONS: A) [Option A]   B) [Option B]   C) [Option C]   D) [Option D]
+CORRECT_OPTION: B
+ANSWER: [Enter the correct option text and update the letter above]
+END_RECORD: Q01
+
+BEGIN_RECORD: Q02
+QUESTION_NUMBER: 2
+LESSON: [Lesson name]
+SUBTOPIC: [Skill tested]
+MARKS: 4
+QUESTION: [Enter the complete written question]
+ANSWER: [Expected answer]
+STEPS: [Describe the solution or essential points]
+MARKING_CRITERIA: [{"id":"method","description":"[Required approach or first key point]","maximumMarks":2},{"id":"reasoning","description":"[Required reasoning]","maximumMarks":1},{"id":"result","description":"[Final answer]","maximumMarks":1}]
+END_RECORD: Q02

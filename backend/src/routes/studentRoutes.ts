@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { rm } from "node:fs/promises";
 import { change, history, lock, state, Road } from "../services/studentStore";
 import {
-  bridge, count, mastered, needsReplacement, preferences, target,
+  bridge, canExtend, count, levels, nextPractice, mastered, needsReplacement, preferences, target,
   label,
   mark,
   plan,
@@ -43,6 +43,8 @@ router.get("/", (_req, res) => {
         topic: r.topic,
         index: r.index,
         phase: r.phase,
+        canExtend: canExtend(r) && !r.test && r.lockedUntil <= Date.now(),
+        levels: r.steps[r.index] ? levels(r.steps[r.index]) : [],
         target,
         scores: r.scores || {},
         reviewId: r.reviewId,
@@ -68,7 +70,7 @@ router.get("/", (_req, res) => {
         .filter((r) => r.test?.status === "submitted")
         .map((r) => ({
           id: r.test!.id,
-          title: r.steps[r.index].title,
+          title: r.steps[r.index].title + " · " + levels(r.steps[r.index])[r.steps[r.index].stage ?? 0],
           kind: r.phase,
           date: r.test!.heartbeat,
           score: null,
@@ -249,6 +251,21 @@ router.post("/:id/:action", async (req, res) => {
     });
     return res.json({ ok: true });
   }
+  if (action === "extend" && !busy.has(id) && !r.archived && !r.test &&
+      r.lockedUntil <= Date.now() && canExtend(r)) {
+    busy.add(id);
+    try {
+      const {topic,language,level,minutes,video,formats}=r;
+      const prefs={topic,language,level,minutes,video,formats};
+      const remaining = await plan(prefs,true);
+      update(x=>{
+        if (!canExtend(x) || x.test || x.index!==r.index) throw Error("Roadmap changed. Refresh first.");
+        // Keep completed lessons and the current lesson, replacing only unstarted repetitions.
+        x.steps = [...x.steps.slice(0,x.index+1), ...remaining];
+      });
+      return res.json({ok:true});
+    } finally { busy.delete(id); }
+  }
   available(r);
   if (action === "video-preference") {
     const video = req.body?.video;
@@ -278,10 +295,16 @@ router.post("/:id/:action", async (req, res) => {
     if ((action === "prepare" || action === "advance") &&
         (req.body?.reviewId !== r.reviewId || req.body?.index !== r.index))
       throw Error("Lesson changed. Refresh and try again.");
-    if (action === "advance" && !r.test && r.reviewId && mastered(r)) {
+    const feedback = req.body?.feedback;
+    const scope = feedback === "scope";
+    if (action === "advance" && !r.test && r.reviewId &&
+        (scope || (mastered(r) && (feedback === "right" || feedback === "easy")))) {
       const { doubts } = preferences(req.body);
       const extra = doubts ? await bridge(r, doubts) : "";
       update(x => {
+        const step = x.steps[x.index];
+        step.completion = scope ? "Within syllabus" : "Assessed";
+        (step.reflections ??= []).push({test:r.reviewId!,stage:step.stage??0,feedback});
         x.index++;
         x.phase = "MCQ";
         if (extra) {
@@ -294,12 +317,17 @@ router.post("/:id/:action", async (req, res) => {
         delete x.recentPrompts;
       });
     } else if (action === "prepare" && (!r.test || replaceReady)) {
-      const phase = req.body.phase ?? r.phase;
-      if (!["MCQ","Summative"].includes(phase) || (!r.reviewId && phase !== r.phase))
-        throw Error("Choose an available test format.");
-      const practice = preferences(req.body);
-      const {items, notes} = await questions({...r, phase}, snapshot.results, practice);
+      const {phase,stage,difficulty,style} = nextPractice(r,feedback);
+      if (req.body.phase && req.body.phase !== phase) throw Error("Test format does not match this level.");
+      const practice = preferences({doubts:req.body.doubts,difficulty,style});
+      const steps = r.steps.map((s,i)=> i===r.index ? {...s,stage} : s);
+      const {items, notes} = await questions({...r, steps, phase}, snapshot.results, practice);
       update((x) => {
+        const step = x.steps[x.index];
+        if (r.reviewId && !replaceReady)
+          (step.reflections ??= []).push({test:r.reviewId,stage:step.stage??0,feedback});
+        step.stage = stage;
+        delete x.reviewId;
         x.phase = phase;
         x.practice = practice;
         x.steps[x.index].revisionNotes = notes;
@@ -353,7 +381,7 @@ router.post("/:id/:action", async (req, res) => {
         s.results.unshift({
           id: t.id,
           road: id,
-          title: r.steps[r.index].title,
+          title: r.steps[r.index].title + " · " + levels(r.steps[r.index])[r.steps[r.index].stage ?? 0],
           kind: t.kind,
           date: Date.now(),
           score: result.score,
@@ -365,7 +393,7 @@ router.post("/:id/:action", async (req, res) => {
         current.recentPrompts = t.items.map(item => item.prompt);
         current.scores ??= {};
         if (t.items.length === count) current.scores[t.kind] = result.score;
-        current.phase = (current.scores.MCQ ?? 0) < target ? "MCQ" : "Summative";
+        current.phase = t.kind;
         delete current.test;
       });
     } else throw Error("This action is unavailable at this stage.");

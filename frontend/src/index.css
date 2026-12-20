@@ -4,3 +4,8 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sa
 .evidence { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
 textarea { tab-size: 2; }
 th,td { vertical-align: top; }
+.math-content { min-width: 0; max-width: 100%; line-height: 1.7; }
+@media screen {
+  .math-content, .katex-display { overflow-x: auto; padding-block: .25rem; }
+  .math-content .katex { white-space: nowrap; word-break: normal; overflow-wrap: normal; }
+}

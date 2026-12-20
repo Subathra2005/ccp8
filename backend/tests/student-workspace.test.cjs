@@ -16,12 +16,15 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
       if (pauseTutor) await pauseTutor();
       return { result: { answer: "Try an example." } };
     }
+    if (keys.definition) return {result:Object.fromEntries(Object.keys(keys).map(id=>[id,{
+      title:id,goal:id,notes:"New",applications:["Basic","Advanced"]
+    }]))};
     if (keys.steps)
       return {
         result: {
           steps: [1, 2, 3].map((i) => ({
             title: "Unit " + i,
-            goal: "Study",
+            goal: "Study", applications:["Union","Intersection"],
             notes: "Practice",
           })),
         },
@@ -92,6 +95,23 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
     ).roads.length,
     0,
   );
+  const legacy = "/" + d.roads[2].id;
+  store.change("a@test", s=>{
+    const r=s.roads[2];
+    r.topic="I want to learn differentiation";
+    r.language="English";
+    r.index=1;
+    r.steps.forEach((s,i)=>{s.title="Limits "+i;});
+    r.steps[1].stage=2;
+  });
+  assert.equal((await dashboard()).roads[2].canExtend,true);
+  assert.equal((await post(legacy+"/extend")).status,200);
+  const repaired=(await dashboard()).roads[2];
+  assert.equal(repaired.steps.length,7);
+  assert.equal(repaired.steps[1].stage,2);
+  assert.equal(repaired.index,1);
+  assert.match(repaired.steps[2].title,/first principles/);
+  assert.equal((await post(legacy+"/extend")).status,400);
   const videoPath = other + "/video-preference";
   assert.equal((await post(videoPath,{video:"invalid"})).status,400);
   assert.equal((await post(videoPath,{video:"None"})).status,200);
@@ -118,13 +138,13 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
   size = 10;
   assert.equal((await post(road + "/prepare", { index:0, phase:"Summative" })).status, 400);
   let round = 0;
-  for (const phase of ["MCQ", "MCQ", "Summative", "MCQ"]) {
+  for (const phase of ["MCQ", "MCQ", "MCQ", "MCQ", "Summative"]) {
     round++;
-    const prefs = {...await options(), phase, difficulty:"Medium", style:"Application", doubts:"Explain union"};
+    const prefs = {...await options(), phase, feedback:"right", doubts:"Explain union"};
     assert.equal((await post(road + "/prepare", prefs)).status, 200);
     assert.equal(requested.practice.doubts, "Explain union");
-    assert.equal(requested.practice.style, "Application");
-    assert.equal(requested.practice.difficulty, "Medium");
+    assert.equal(requested.practice.style, round <= 2 ? "Conceptual" : "Problem solving");
+    assert.equal(requested.activeSkill, ["Concepts","Concepts","Union","Intersection","Written summative"][round-1]);
     assert.equal((await current()).steps[0].revisionNotes, "New notes " + setNumber);
     assert.equal((await current()).steps[0].notes, "Practice");
     const started = Promise.withResolvers(), resume = Promise.withResolvers();
@@ -149,15 +169,23 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
     assert.equal((await post(road + "/grade")).status, 200);
     assert.equal((await dashboard()).results[0].kind, phase);
     assert.equal((await current()).index,0);
-    assert.equal((await current()).mastered,round >= 3);
-    if (round < 3) assert.equal((await post(road + "/advance",await options())).status,400);
+    assert.equal((await current()).mastered,round >= 5);
+    if (round < 5) assert.equal((await post(road + "/advance",await options())).status,400);
   }
-  const go = {...await options(), doubts:"How does this connect?"};
+  const go = {...await options(), feedback:"right", doubts:"How does this connect?"};
   assert.equal((await post(road + "/advance", go)).status,200);
   assert.equal((await post(road + "/advance", go)).status,400);
   assert.equal((await current()).index, 1);
   assert.deepEqual((await current()).scores,{});
   assert.match((await current()).steps[1].notes,/Adjusted practice/);
+  await post(road + "/prepare",await options());
+  const scopeTest = await post(road + "/start").then(r=>r.json());
+  await post(road + "/submit",{testId:scopeTest.id,answers:Array(10).fill("B")});
+  assert.equal((await post(road + "/grade")).status,200);
+  assert.equal((await post(road + "/prepare",await options())).status,400);
+  assert.equal((await post(road + "/advance",{...await options(),feedback:"scope"})).status,200);
+  assert.equal((await current()).steps[1].completion,"Within syllabus");
+  assert.equal((await dashboard()).results[0].score,0);
   await post(road + "/prepare",await options());
   const attempt = await post(road + "/start").then((r) => r.json());
   await post(road + "/violate", { testId: attempt.id });
@@ -169,5 +197,5 @@ test("roadmaps isolate accounts, enforce capacity, grade in sequence and lock on
     s.roads[1].test.heartbeat = Date.now() - 100000;
   });
   assert.ok((await dashboard()).roads[1].lockedUntil > Date.now());
-  assert.equal((await dashboard()).results.length, 6);
+  assert.equal((await dashboard()).results.length, 8);
 });

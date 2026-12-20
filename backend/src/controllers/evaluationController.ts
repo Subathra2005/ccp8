@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { buildLearningReport } from '../services/learningService';
 import { checkGeminiConfiguration, gradeGeminiSheet, shouldStopBatch } from '../services/geminiService';
+import { convertKey, imageMime } from "../services/keyImport";
 import { parseTextKey } from '../services/textKeyService';
 import { Request, Response } from "express";
 import fs from "node:fs/promises";
@@ -17,17 +18,20 @@ export async function extractController(req: Request, res: Response) {
   if (!req.file)
     return res
       .status(400)
-      .json({ success: false, message: "Upload a structured answerKey TXT file." });
+      .json({ success: false, message: "Upload an answer key." });
   const file = req.file;
   let session: Awaited<ReturnType<typeof createSession>> | undefined;
   try {
-    const draft = parseTextKey(await fs.readFile(file.path, "utf8"));
-    const pages = 0;
+    const bytes = await fs.readFile(file.path);
+    const local = /\.txt$/i.test(file.originalname) ? parseTextKey(bytes.toString("utf8")) : undefined;
+    const pages = /\.pdf$/i.test(file.originalname) ? await inspectPdf(file.path) : 0;
+    const mime = local ? "" : pages ? "application/pdf" : imageMime(file.originalname,bytes);
     session = await createSession(file.path, pages, res.locals.teacherEmail,file.originalname);
     const current = session;
     const jobId = enqueue(res.locals.teacherEmail, "Reading teacher answer key", async (update) => {
       try {
-        update("Validating TXT scheme (no model extraction)");
+        update(local ? "Validating TXT scheme" : "Converting your key to structured TXT with Gemini");
+        const draft = local ?? await convertKey(bytes,mime);
         const evidence: never[] = [];
         const warnings = [...draft.warnings];
         try {
@@ -37,7 +41,7 @@ export async function extractController(req: Request, res: Response) {
             error instanceof Error ? error.message : "Invalid scheme.",
           );
         }
-        current.draft={rubric:draft.rubric,warnings};saveSession(current);
+        current.draft={...draft,warnings};saveSession(current);
         return { sessionId: current.id, ...draft, warnings, evidence };
       } finally {
         current.busy = false;

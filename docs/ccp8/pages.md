@@ -4,7 +4,7 @@ App.tsx restores the login session and offers separate teacher and student sign-
 
 | State | Contents | Action |
 |---|---|---|
-| Initial | AI Answer Evaluator navbar, one-key/multiple-sheets heading, Gemini processing/data-sharing guidance, key uploader | Upload one TXT and Read answer key |
+| Initial | AI Answer Evaluator navbar, one-key/multiple-sheets heading, Gemini processing/data-sharing guidance, key uploader | Upload one TXT, PDF, JPG or PNG and Read answer key |
 | Extracting | Disabled uploader, spinner and polled job message | Wait; no cancellation or ETA |
 | Review | Draft title/fixed total, question/max/split-up/page table, extraction warnings, editable scheme JSON, marking policy | Correct scheme; checkbox confirms key answers, total, split-ups, diagrams, choices and best-N policy |
 | Approving | Disabled review controls | Backend validates and locks rubric |
@@ -16,7 +16,7 @@ App.tsx restores the login session and offers separate teacher and student sign-
 
 ## Components
 
-- `FileUpload.tsx`: reusable key or multi-sheet uploader. Accept one .txt key (1 MiB) or ≤10 student PDFs (10 MiB each). Clear stored selection on invalid replacement (fixes the former stale-file bug). List filename and size, disable during work.
+- `FileUpload.tsx`: reusable key or multi-sheet uploader. Accept one .txt key (1 MiB) or PDF/JPG/PNG key (10 MiB) or ≤10 student PDFs (10 MiB each). Clear stored selection on invalid replacement (fixes the former stale-file bug). List filename and size, disable during work.
 - `TeacherWorkspace.tsx`: owns draft/editor/approval/results/loading/progress/error state. No storage or router. Scheme edits reset confirmation; server approval is required. Start different key clears client state; server session expires later.
 - `ScoreCard.tsx`: total / fixed maximum, percentage and progress, or “Pending review” without a progress bar when null. Gemini model and elapsed seconds are shown. Prominent provisional-result warning when review is required; show all transcription warnings.
 - `QuestionResult.tsx`: question marks/status (“Not scored” for null), counted/excluded/pending-choice flag, review badge, explanation, criterion table (awarded/max and why), method assessment, final answer assessment, diagram assessment. Expand source-page transcription and confidence.
@@ -25,7 +25,7 @@ App.tsx restores the login session and offers separate teacher and student sign-
 
 Global CSS includes pre-wrapped evidence and top-aligned table cells. Tables scroll horizontally inside their own responsive container. Unused starter CSS and artwork have been removed. index.html still provides root div, favicon and entry module. There is no PDF annotation/editor or editable awarded-grade workflow. Worksheets have their own draft editor, approval and separate print-to-PDF views. Grading evidence is displayed as plain text/LaTeX source; worksheet print views render mathematical LaTeX with KaTeX.
 
-The current review editor is JSON plus a readable summary table. Teachers compare it with their original TXT externally. It does not yet offer a dedicated form editor or embedded PDF viewer. Do not describe this as automatic approval or a polished one-click review flow.
+The current review editor is JSON plus a readable summary table. Teachers compare it with their original key externally. It does not yet offer a dedicated form editor or embedded PDF viewer. Do not describe this as automatic approval or a polished one-click review flow.
 
 ## Topic reports and worksheets
 

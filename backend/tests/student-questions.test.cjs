@@ -36,3 +36,41 @@ test("written questions cannot drop options or ask for missing statements", asyn
   const set = await questions(road,[],{});
   assert.deepEqual(set.items[0],{...first,options:[]});
 });
+
+test("student feedback changes the next practice level across subjects",()=>{
+  const {nextPractice,levels}=require("../dist/services/studentLearning");
+  const r={index:0,steps:[{title:"History",applications:["Compare sources","Analyse bias"]}],reviewId:"1",scores:{MCQ:7}};
+  assert.throws(()=>nextPractice(r));
+  assert.equal(nextPractice(r,"right").stage,0);
+  assert.equal(nextPractice(r,"easy").stage,1);
+  r.scores.MCQ=10;
+  assert.equal(nextPractice(r,"hard").stage,0);
+  assert.equal(nextPractice(r,"right").phase,"MCQ");
+  assert.equal(levels(r.steps[0])[1],"Compare sources");
+  r.steps[0].stage=2;
+  assert.equal(nextPractice(r,"right").phase,"Summative");
+  assert.ok(levels({title:"Limits"}).includes("Piecewise functions"));
+});
+
+test("differentiation spans six lessons, and repair adds only derivatives",async t=>{
+  const {plan,canExtend}=require("../dist/services/studentLearning");
+  const lesson = title=>({title,goal:title,notes:"Worked examples",applications:["First skill","Second skill"]});
+  t.mock.method(gemini,"requestJson",async ({responseSchema,input})=>{
+    const keys=Object.keys(responseSchema.properties);
+    if(keys.includes("steps")){
+      assert.doesNotMatch(input[0].text,/piecewise/);
+      return {result:{steps:["Basics","Tracing","Implementation"].map(lesson)}};
+    }
+    return {result:Object.fromEntries(keys.map(k=>[k,lesson(k)]))};
+  });
+  const prefs={topic:"CBSE Class 12 Differentiation",language:"English"};
+  const steps=await plan(prefs);
+  assert.equal(steps.length,6);
+  assert.equal(steps.filter(s=>/limits/i.test(s.title)).length,1);
+  assert.match(steps[4].title,/chain/);
+  assert.match(steps[5].title,/Applications/);
+  assert.equal(canExtend({...prefs,steps}),false);
+  assert.ok(canExtend({...prefs,steps:[lesson("Limits"),lesson("One-sided limits")]}));
+  assert.deepEqual(await plan(prefs,true),steps.slice(1));
+  assert.equal((await plan({...prefs,topic:"Programming"})).length,3);
+});

@@ -10,3 +10,18 @@ test('student print view excludes teacher solutions and escapes all source conte
  const teacher=worksheetDocument(w,true);assert.ok(teacher.includes('SECRET_ANSWER'));assert.ok(teacher.includes('SECRET_GUIDANCE'));
 });
 test('untrusted LaTeX cannot create active links',()=>{assert.ok(!mathHtml('$\\href{javascript:alert(1)}{click}$').includes('href="javascript:'));});
+test('calculus expressions preserve fractions, line breaks, cases and derivatives',()=>{
+  for (const tex of [
+    String.raw`$$\lim_{x\to 0}\frac{\sin x}{x} = 1$$`,
+    String.raw`\[f(x)=\begin{cases}x^2 & x<0 \\ x+1 & x\ge 0\end{cases}\]`,
+    String.raw`\\(\\frac{dy}{dx}=2x\\)`,
+    "$f'(x)=\n2x$",
+    String.raw`\frac{d}{dx}(x^3)=3x^2`,
+  ]){
+    const html=mathHtml(tex);
+    assert.match(html,/class="katex"/);
+    assert.doesNotMatch(html,/katex-error/);
+  }
+  assert.match(mathHtml('A. $2x$ and $3x$'),/katex.*katex/);
+  assert.doesNotMatch(mathHtml('$\\badcommand{<img>}$'),/<img>/);
+});

@@ -4,7 +4,7 @@
 
 Follow the README for Node 22.12+, Poppler, teacher and student accounts, optional SMTP, and the backend Gemini key. Gemini is the only provider. The default is Hydrogen. Set `GEMINI_MODEL` to `gemini-3.8-flash`, `gemini-3.6-flash` or `gemini-3.5-flash-lite` to compare a different model. The app uses one configured model per request. No Google SDK dependency is needed.
 
-1. Parse the structured TXT locally and return the draft with warnings.
+1. For PDF and photo keys convert with Gemini first. Parse the structured TXT locally and return the draft with warnings.
 2. Teacher edits and approves answers, marks, split-ups and best-N choice policy. Validate and lock a deep copy.
 3. Upload 1–10 handwritten PDFs. Queue the batch and process sequentially.
 4. Gemini receives each original PDF and the locked rubric in one request through geminiService.ts → lib/gemini.cjs. Do not reparse the original key here: teacher edits must be retained.

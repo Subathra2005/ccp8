@@ -1,3 +1,8 @@
+import { mathHtml } from "../utils/worksheetPrint";
+import "katex/dist/katex.min.css";
+function EquationText({text}:{text?:string}) {
+  return <span className="math-content" dangerouslySetInnerHTML={{__html:mathHtml(text || "")}} />;
+}
 import type { QuestionEvaluation } from "../types/evaluation";
 export default function QuestionResult({
   question: q,
@@ -29,7 +34,7 @@ export default function QuestionResult({
             <span className="badge text-bg-warning ms-2">Teacher review</span>
           )}
         </p>
-        <p>{q.reason}</p>
+        <p><EquationText text={q.reason} /></p>
         <div className="table-responsive">
           <table className="table">
             <caption>Marking split-up for question {q.questionNumber}</caption>
@@ -44,25 +49,25 @@ export default function QuestionResult({
               {q.criteria.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    {c.id}: {c.description}
+                    {c.id}: <EquationText text={c.description} />
                   </td>
                   <td className="text-nowrap">
                     {c.obtainedMarks === null ? "Not scored" : c.obtainedMarks} / {c.maximumMarks}
                   </td>
-                  <td>{c.reason}</td>
+                  <td><EquationText text={c.reason} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p>
-          <strong>Method:</strong> {q.methodAssessment}
+          <strong>Method:</strong> <EquationText text={q.methodAssessment} />
         </p>
         <p>
-          <strong>Final answer:</strong> {q.finalAnswerAssessment}
+          <strong>Final answer:</strong> <EquationText text={q.finalAnswerAssessment} />
         </p>
         <p>
-          <strong>Diagram:</strong> {q.diagramAssessment}
+          <strong>Diagram:</strong> <EquationText text={q.diagramAssessment} />
         </p>
         <details>
           <summary>
@@ -70,9 +75,9 @@ export default function QuestionResult({
             {q.sourcePages.join(", ") || "unmatched"} · {q.confidence}{" "}
             confidence
           </summary>
-          <pre className="evidence mt-3">
-            {q.studentAnswer || "No matched transcription."}
-          </pre>
+          <div className="mt-3">
+            <EquationText text={q.studentAnswer || "No matched transcription."} />
+          </div>
         </details>
       </div>
     </section>

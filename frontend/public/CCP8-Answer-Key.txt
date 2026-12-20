@@ -1,0 +1,63 @@
+Limits | Class 11 Mathematics
+SUBJECT: Mathematics
+CLASS: 11
+BOARD: CBSE
+LANGUAGE: English
+LESSONS: ["Limits"]
+TOTAL_MARKS: 10
+RECORD_COUNT: 5
+INTERNAL_CHOICES: none
+
+BEGIN_RECORD: Q01
+QUESTION_NUMBER: 1
+LESSON: Limits
+SUBTOPIC: Direct substitution
+MARKS: 1
+QUESTION: Evaluate lim as x approaches 2 of (3x + 1).
+OPTIONS: A) 5   B) 6   C) 7   D) 8
+CORRECT_OPTION: C
+ANSWER: 7
+END_RECORD: Q01
+
+BEGIN_RECORD: Q02
+QUESTION_NUMBER: 2
+LESSON: Limits
+SUBTOPIC: Factorisation
+MARKS: 3
+QUESTION: Evaluate lim as x approaches 3 of (x^2 - 9)/(x - 3). Show your working.
+ANSWER: 6
+STEPS: Factor the numerator as (x - 3)(x + 3). For x different from 3, cancel (x - 3). The limit of x + 3 is 6.
+MARKING_CRITERIA: [{"id":"factor","description":"Factor the numerator correctly or give equivalent working","maximumMarks":1},{"id":"simplify","description":"Remove the indeterminate form by a valid method","maximumMarks":1},{"id":"result","description":"Evaluate the limit as 6","maximumMarks":1}]
+END_RECORD: Q02
+
+BEGIN_RECORD: Q03a
+QUESTION_NUMBER: 3
+SUBPART: a
+LESSON: Limits
+SUBTOPIC: One-sided limits
+MARKS: 2
+QUESTION: Let f(x) = x + 2 for x < 1 and f(x) = 2x for x >= 1. Find both one-sided limits at 1.
+ANSWER: Left-hand limit = 3. Right-hand limit = 2.
+MARKING_CRITERIA: [{"id":"left","description":"Use the left branch to obtain 3","maximumMarks":1},{"id":"right","description":"Use the right branch to obtain 2","maximumMarks":1}]
+END_RECORD: Q03a
+
+BEGIN_RECORD: Q03b
+QUESTION_NUMBER: 3
+SUBPART: b
+LESSON: Limits
+SUBTOPIC: Existence of a limit
+MARKS: 1
+QUESTION: Does the two-sided limit of the function in part (a) exist at 1? Justify.
+ANSWER: No. The left-hand and right-hand limits differ.
+END_RECORD: Q03b
+
+BEGIN_RECORD: Q04
+QUESTION_NUMBER: 4
+LESSON: Limits
+SUBTOPIC: Trigonometric limits
+MARKS: 3
+QUESTION: Evaluate lim as x approaches 0 of sin(5x)/x, with x in radians. Show your working.
+ANSWER: 5
+STEPS: Write 5 times sin(5x)/(5x). As u = 5x approaches 0, sin(u)/u approaches 1. The result is 5.
+MARKING_CRITERIA: [{"id":"rewrite","description":"Rewrite with matching angle and denominator or equivalent method","maximumMarks":1},{"id":"apply","description":"Apply the standard limit correctly or justify an equivalent step","maximumMarks":1},{"id":"result","description":"Obtain 5","maximumMarks":1}]
+END_RECORD: Q04

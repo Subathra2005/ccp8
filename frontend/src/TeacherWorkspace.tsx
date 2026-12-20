@@ -7,6 +7,7 @@ import QuestionResult from "./components/QuestionResult";
 import { BASE, api, waitForJob } from "./api";
 import type { Rubric, SheetResult, Worksheet } from "./types/evaluation";
 interface Draft {
+  convertedText?: string;
   sessionId: string;
   rubric: Rubric;
   warnings: string[];
@@ -98,7 +99,7 @@ export default function TeacherWorkspace() {
       {saved&&<details><summary>Stored files and worksheet deliveries</summary><ul>{saved.documents.map(d=><li key={d.id}><a href={BASE+'/teacher/documents/'+d.id}>{d.name}</a></li>)}{saved.deliveries.map((x,i)=><li key={i}>Sent to {x.recipient} · {new Date(x.date).toLocaleString()}</li>)}</ul></details>}
       <h1>One answer key. Multiple answer sheets.</h1>
       <p className="text-muted">
-        Load a TXT key, check the marking scheme, then evaluate each
+        Load an answer key, check the marking scheme, then evaluate each
         student with reasons for every mark.
       </p>
       <div className="alert alert-info">
@@ -106,6 +107,8 @@ export default function TeacherWorkspace() {
         Sheets are evaluated one at a time; your API project quota/billing applies.
         {" "}Keep this tab open. Review marks against the handwriting before finalising.
       </div>
+      <p><a href="/CCP8-Teacher-Template.txt" download>Download editable template</a> · <a href="/CCP8-Answer-Key.txt" download>Download sample answer key (.txt)</a> · Replace all placeholders, check the correct option and update marks, record count and total.</p>
+      {draft?.convertedText && <p><a download="Converted-Key.txt" href={"data:text/plain;charset=utf-8," + encodeURIComponent(draft.convertedText)}>Download converted TXT before edits</a></p>}
       {!draft && (
         <FileUpload
           label="1. Upload answer key"
@@ -118,7 +121,7 @@ export default function TeacherWorkspace() {
           <div className="card-body p-4">
             <h2 className="h4">2. Review and lock the marking scheme</h2>
             <p>
-              Compare this draft with your TXT key. Check answers, source
+              Compare this draft with your original key. Check answers, source
               numbers, question marks and subpart/step split-ups. Question ids
               must match the student labels (for example 20). Criteria
               describe the subparts. Nothing is graded until you approve.

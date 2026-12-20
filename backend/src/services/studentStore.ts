@@ -3,6 +3,10 @@ import { randomUUID } from "node:crypto";
 import type { Worksheet } from "../types/evaluation";
 
 export interface Step {
+  applications?: string[];
+  stage?: number;
+  completion?: "Within syllabus" | "Assessed";
+  reflections?: {test:string;stage:number;feedback:string}[];
   focus?: string;
   title: string;
   goal: string;

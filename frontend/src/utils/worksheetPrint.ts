@@ -2,16 +2,39 @@ import pattern from '../../../backend/src/services/worksheetMathPattern.json';
 import katex from 'katex';
 import type { Worksheet } from '../types/evaluation';
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+function formula(source:string, displayMode:boolean) {
+  // Older generated answers sometimes retain a second JSON escape layer.
+  const tex=source.includes("\\begin{") && !source.includes("\\\\begin{") ? source.trim() : source.trim().replace(/\\\\(?=[a-zA-Z]+)/g,"\\");
+  try {
+    return katex.renderToString(tex,{displayMode,throwOnError:true,trust:false,strict:"ignore",maxExpand:500});
+  } catch {
+    return escape(source);
+  }
+}
+
+function prose(text:string):string {
+  return text.split("\n").map(line=>{
+    // Keep bare standalone LaTeX intact, particularly cases and text commands.
+    if (/^\s*\\(?:lim|frac|dfrac|begin|sqrt|int|sum)\b/.test(line) &&
+        !/\s[a-zA-Z]{3,}\s/.test(line))
+      return formula(line,true);
+    return line.split(new RegExp(pattern,"g")).map((piece,i)=>
+      i%2 && /[a-zA-Z0-9\\]/.test(piece) && /[\\^_=<>|]|[a-z]\([a-z]\)/i.test(piece)
+        ? formula(piece,false) : escape(piece)
+    ).join("");
+  }).join("<br>");
+}
+
 export function mathHtml(text:string):string {
-  return text.split(new RegExp(pattern,'g')).map((piece,index)=>{
-    if(index % 2 && /[a-zA-Z0-9\\$]/.test(piece) && /[\\$^_=<>|]|[a-z]\([a-z]\)/i.test(piece)) {
-      const block=piece.startsWith('$$')||piece.startsWith('\\[');
-      const trim=piece.startsWith('$$')||/^\\[([]/.test(piece)?2:piece.startsWith('$')?1:0;
-      const expression=trim?piece.slice(trim,-trim):piece;
-      return katex.renderToString(expression,{displayMode:block,throwOnError:false,trust:false,strict:'ignore',maxExpand:500});
-    }
-    return escape(piece).replace(/\n/g,'<br>');
-  }).join('');
+  // Resolve paired delimiters before applying the legacy bare-expression heuristic.
+  const normalized=text.replace(/\\\\(?=[()[\]])/g,"\\");
+  const paired=/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$]+?\$)/g;
+  return normalized.split(paired).map((piece,i)=>{
+    if(!(i%2)) return prose(piece);
+    const block=piece.startsWith("$$")||piece.startsWith("\\[");
+    const n=block||piece.startsWith("\\(")?2:1;
+    return formula(piece.slice(n,-n),block);
+  }).join("");
 }
 export function worksheetDocument(worksheet:Worksheet,teacher:boolean):string {
   return `<h1>${escape(worksheet.title)}${teacher?' — Teacher key':''}</h1>
