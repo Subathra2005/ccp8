@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { mathHtml } from "../utils/worksheetPrint";
 import "katex/dist/katex.min.css";
 function EquationText({text}:{text?:string}) {
@@ -5,10 +6,31 @@ function EquationText({text}:{text?:string}) {
 }
 import type { QuestionEvaluation } from "../types/evaluation";
 export default function QuestionResult({
-  question: q,
+  question: q, disabled, onSave,
 }: {
   question: QuestionEvaluation;
+  disabled: boolean;
+  onSave: (marks: { id: string; mark: number }[]) => Promise<void>;
 }) {
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [error, setError] = useState("");
+  const edited = q.criteria.some(c => c.originalMarks !== undefined);
+  async function save() {
+    if (!draft) return;
+    const marks = q.criteria.map((c, i) => ({ id: c.id, mark: Number(draft[i]) }));
+    if (marks.some(({mark}, i) => !draft[i].trim() || !Number.isFinite(mark) ||
+      mark < 0 || mark > q.criteria[i].maximumMarks || Math.round(mark*10000)/10000 !== mark)) {
+      setError("Enter every mark within its range, using up to four decimal places.");
+      return;
+    }
+    try {
+      await onSave(marks);
+      setDraft(null);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save marks.");
+    }
+  }
   return (
     <section className="card mb-3 shadow-sm">
       <div className="card-body p-4">
@@ -34,6 +56,11 @@ export default function QuestionResult({
             <span className="badge text-bg-warning ms-2">Teacher review</span>
           )}
         </p>
+        {edited && <p className="text-primary">Teacher reviewed · Explanations below reflect the original AI assessment.</p>}
+        {!draft && <button type="button" disabled={disabled} className="btn btn-outline-primary btn-sm mb-3"
+          onClick={() => setDraft(q.criteria.map(c => String(c.obtainedMarks ?? "")))}>
+          Edit marks
+        </button>}
         <p><EquationText text={q.reason} /></p>
         <div className="table-responsive">
           <table className="table">
@@ -46,13 +73,20 @@ export default function QuestionResult({
               </tr>
             </thead>
             <tbody>
-              {q.criteria.map((c) => (
+              {q.criteria.map((c, i) => (
                 <tr key={c.id}>
                   <td>
                     {c.id}: <EquationText text={c.description} />
                   </td>
                   <td className="text-nowrap">
-                    {c.obtainedMarks === null ? "Not scored" : c.obtainedMarks} / {c.maximumMarks}
+                    {draft ? <input type="number" min={0} max={c.maximumMarks} step="0.0001"
+                      className="form-control form-control-sm d-inline-block" style={{width: "6rem"}}
+                      aria-label={`Question ${q.questionNumber}, ${c.id} marks`}
+                      disabled={disabled} value={draft[i]} onChange={event => {
+                        setDraft(draft.map((v,j) => i === j ? event.target.value : v));
+                        setError("");
+                      }} /> : c.obtainedMarks ?? "Not scored"} / {c.maximumMarks}
+                    {c.originalMarks !== undefined && <small className="d-block text-muted">AI: {c.originalMarks ?? "Not scored"}</small>}
                   </td>
                   <td><EquationText text={c.reason} /></td>
                 </tr>
@@ -60,6 +94,12 @@ export default function QuestionResult({
             </tbody>
           </table>
         </div>
+        {draft && <div className="mb-3">
+          {error && <div role="alert" className="alert alert-danger">{error}</div>}
+          <button type="button" className="btn btn-primary me-2" disabled={disabled} onClick={save}>Save marks</button>
+          <button type="button" className="btn btn-outline-secondary" disabled={disabled}
+            onClick={() => { setDraft(null); setError(""); }}>Cancel</button>
+        </div>}
         <p>
           <strong>Method:</strong> <EquationText text={q.methodAssessment} />
         </p>

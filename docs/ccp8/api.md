@@ -2,16 +2,21 @@
 
 The frontend defaults to same-origin `/api`. All grading and worksheet routes require a teacher cookie. Session and job IDs are scoped to the teacher that created them.
 
-## Complete endpoint inventory
+## Authentication and teacher routes
 
 | Method | Path | Request | Response |
 |---|---|---|---|
 | GET | `/api/health` | None | 200 `{success:true,message,provider,model}`; process check only |
+| POST | `/api/auth/signup` | Email, password, role and optional code | Request verification, then submit the code to register |
+| GET | `/api/teacher/history` | Teacher cookie | Saved keys with IDs, titles and timestamps |
+| GET | `/api/teacher/history/:id` | Scheme ID | Draft, locked rubric, results, documents, worksheets and deliveries |
+| GET | `/api/teacher/documents/:id` | Document ID | Original upload as an attachment |
+| POST | `/api/teacher/history/:id/evaluations/:evaluationId/marks` | One question and its awards | Updated FinalEvaluation |
 | POST | `/api/auth/login` | JSON `{email,password,role}` | 200 `{account:{email,role}}` and HttpOnly cookie |
 | GET | `/api/auth/session` | Session cookie if signed in | 200 `{account}`, with null when signed out |
 | POST | `/api/auth/logout` | Session cookie if signed in | 200 `{account:null}` and cookie cleared |
 | POST | `/api/schemes/extract` | Multipart single `answerKey` TXT (1 MiB) or PDF/JPG/PNG (10 MiB) | 202 `{success:true,jobId}` |
-| GET | `/api/jobs/:id` | Job UUID | 200 `{success:true,id,status,message,data?,expires}`; 404 if expired/missing |
+| GET | `/api/jobs/:id` | Job UUID | 200 `{success:true,id,status,message,data?,expires}`; 404 if unavailable |
 | POST | `/api/schemes/:id/approve` | JSON `{rubric,confirmed:true}` | 200 `{success:true,sessionId,rubric}` |
 | POST | `/api/evaluate` | Multipart `sessionId` and 1–10 `answerSheets` PDFs | 202 `{success:true,jobId}` |
 | POST | `/api/schemes/:id/worksheets` | JSON `{evaluationId,topicIds}` | 202 `{success:true,jobId}`; poll for `{worksheet}` |
@@ -20,7 +25,17 @@ The frontend defaults to same-origin `/api`. All grading and worksheet routes re
 | GET (outbound) | Official board catalogues and linked papers | Class/subject selection and local PDF extraction | Cited questions |
 | POST (outbound, default) | `https://generativelanguage.googleapis.com/v1beta/interactions` | PDF plus locked rubric for grading; text tasks for worksheet gaps; JSON schema | Completed structured assessment |
 
-No fixed answer-key file, durable history, score-edit endpoint or separate provider upload exists. Worksheet approval is separate from grading. Framework CORS/preflight, GET-associated HEAD and default 404 are not custom application routes.
+## Correct a graded question
+
+Submit the current sheet revision (zero if absent), exact question number and every criterion once. For a whole question use its single criterion.
+
+```json
+{"revision":0,"questionNumber":"3","marks":[{"id":"a","mark":2},{"id":"b","mark":1.5}]}
+```
+
+Use numeric awards from zero through each approved maximum with at most four decimal places. A successful response includes an incremented revision, originalMarks on changed parts (null for previously unscored work), recalculated selections, total, percentage and learningReport. AI reasons remain historical. No additional Gemini call occurs.
+
+Invalid awards, IDs and extra fields including totalMarks return 400. Missing login returns 401, student access 403, unavailable or foreign work 404, and a busy session or stale revision 409. Reload saved work before retrying a conflict.
 
 ## Authentication
 
@@ -28,13 +43,13 @@ The configured account role must match the selected sign-in. Invalid credentials
 
 ## Upload and transport
 
-Keys accept .txt filenames with a 1 MiB server limit and UTF-8/content validation. Students use PDF MIME. Multer writes temporary files to the OS temp directory and limits each file to 10 MiB, limits ten files, two text fields, and 1 KiB per multipart field. Poppler subsequently checks PDF bytes (`%PDF-`) and 1–30 pages. Frontend and Gemini transport enforce the same 10 MiB limit. Upload size errors are 413; other Multer rejections are 400. The key is moved into its session directory; student files are deleted after processing.
+Keys accept .txt filenames with a 1 MiB server limit and UTF-8/content validation. Students use PDF MIME. Multer writes temporary files to the OS temp directory and limits each file to 10 MiB, limits ten files, two text fields, and 1 KiB per multipart field. Poppler subsequently checks PDF bytes (`%PDF-`) and 1–30 pages. Frontend and Gemini transport enforce the same 10 MiB limit. Upload size errors are 413; other Multer rejections are 400. Original uploads persist in SQLite. Temporary files are removed after processing.
 
 Backend JSON body limit is 512 KiB. Allow frontend origin via FRONTEND_ORIGIN (default `http://localhost:5173`). Frontend API base is VITE_API_BASE_URL (default `/api`, forwarded by Vite during development). Let the multipart sender set Content-Type/boundary.
 
 ## Job lifecycle
 
-`status` is queued, running, completed or failed. Poll every two seconds. `message` describes the current stage/sheet. All model work goes through one process-wide sequential queue, with at most five pending/running jobs. SQLite retains completed jobs. Jobs interrupted by a restart report a failure.
+`status` is queued, running, completed or failed. Poll every two seconds. `message` describes the current stage/sheet. Teacher grading and worksheet generation go through one process-wide sequential queue, with at most five pending/running jobs. SQLite retains completed jobs. Jobs interrupted by a restart report a failure.
 
 Completed extraction `data`:
 
@@ -42,8 +57,7 @@ Completed extraction `data`:
 {
   "sessionId": "uuid",
   "rubric": {"title":"Exam","totalMarks":40,"instructions":"...","questions":[],"choiceGroups":[]},
-  "warnings": ["Resolve ambiguous marks before approval"],
-  "evidence": []
+  "warnings": ["Resolve ambiguous marks before approval"]
 }
 ```
 
@@ -88,7 +102,7 @@ Shared `backend/lib/gemini.cjs` powers the CLI and web adapter. It accepts only 
 
 ## Other failures
 
-Missing uploads, expired/unapproved/busy sessions, malformed PDFs, missing Poppler and queue rejection produce a JSON error envelope `{success:false,message}` (usually 400 in controllers). Grading job-level model failures fail a sheet or return unscored questions when evidence is unresolved. Global unexpected errors return 500. Successful extraction does not imply approval, and process health does not check Poppler/Gemini availability.
+Missing uploads, missing/unapproved/busy sessions, malformed PDFs, missing Poppler and queue rejection produce a JSON error envelope `{success:false,message}` (usually 400 in controllers). Grading job-level model failures fail a sheet or return unscored questions when evidence is unresolved. Global unexpected errors return 500. Successful extraction does not imply approval, and process health does not check Poppler/Gemini availability.
 
 
 ## Learning and worksheets
@@ -108,3 +122,20 @@ Rubric metadata optionally includes subject, classLevel, board, syllabus, langua
 POST /api/student/:id/prepare takes index, optional doubts and, after grading, reviewId and feedback (easy, right, hard). The server chooses the skill, format and difficulty. Easy advances a practice level immediately. Right requires 8/10 to move on. Hard repeats with support. Only the final level is written. Keys stay server-side.
 
 POST /api/student/:id/advance takes index, reviewId, optional doubts and feedback. Use right or easy after passing the written test, or scope to finish within syllabus without changing scores. Stale reviews, pending tests and locked lessons cannot advance.
+
+## Student workspace routes
+
+All paths below start with /api/student and use the signed-in student's account.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | / | Active roadmaps, worksheets and results |
+| POST | /roadmaps | Plan a topic using the learner's preferences |
+| POST | /:id/extend | Expand an eligible limits-only plan while preserving progress |
+| POST | /:id/video-preference | Update video preferences |
+| POST | /:id/start | Start a prepared test without returning the key |
+| POST | /:id/heartbeat or /:id/violate | Maintain the active test or report interruption |
+| POST | /:id/submit or /:id/grade | Submit answers or grade a submitted test |
+| POST | /:id/archive | Archive a roadmap |
+| GET | /worksheets/:id/pdf | Download the approved student copy |
+| POST | /worksheets/:id/upload | Submit the completed PDF in multipart field answers |

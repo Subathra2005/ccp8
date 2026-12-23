@@ -7,7 +7,10 @@ import {mathHtml,printWorksheet} from '../utils/worksheetPrint';
 import 'katex/dist/katex.min.css';
 export default function LearningWorksheet({result,sessionId,rubric,saved=[]}:{saved?:Worksheet[];result:FinalEvaluation;sessionId:string;rubric:Rubric}) {
   const report=result.learningReport;
-  const [selected,setSelected]=useState<string[]>(report?.topics.filter(t=>t.needsPractice).slice(0,15).map(t=>t.id)||[]);
+  const [selection,setSelection]=useState<{revision?:number; ids:string[]} | null>(null);
+  const selected = selection && selection.revision === result.revision
+    ? selection.ids : report?.topics.filter(t=>t.needsPractice).slice(0,15).map(t=>t.id) ?? [];
+  const setSelected = (ids:string[]) => setSelection({revision:result.revision, ids});
   const [worksheet,setWorksheet]=useState<Worksheet|null>(null);
   const [editor,setEditor]=useState('');const [confirmed,setConfirmed]=useState(false);
   const [working,setWorking]=useState(false);

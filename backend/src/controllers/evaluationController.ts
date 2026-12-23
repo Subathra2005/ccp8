@@ -26,13 +26,12 @@ export async function extractController(req: Request, res: Response) {
     const local = /\.txt$/i.test(file.originalname) ? parseTextKey(bytes.toString("utf8")) : undefined;
     const pages = /\.pdf$/i.test(file.originalname) ? await inspectPdf(file.path) : 0;
     const mime = local ? "" : pages ? "application/pdf" : imageMime(file.originalname,bytes);
-    session = await createSession(file.path, pages, res.locals.teacherEmail,file.originalname);
+    session = await createSession(bytes, pages, res.locals.teacherEmail,file.originalname);
     const current = session;
     const jobId = enqueue(res.locals.teacherEmail, "Reading teacher answer key", async (update) => {
       try {
         update(local ? "Validating TXT scheme" : "Converting your key to structured TXT with Gemini");
         const draft = local ?? await convertKey(bytes,mime);
-        const evidence: never[] = [];
         const warnings = [...draft.warnings];
         try {
           validateRubric(draft.rubric, pages);
@@ -42,7 +41,7 @@ export async function extractController(req: Request, res: Response) {
           );
         }
         current.draft={...draft,warnings};saveSession(current);
-        return { sessionId: current.id, ...draft, warnings, evidence };
+        return { sessionId: current.id, ...draft, warnings };
       } finally {
         current.busy = false;
         current.expires = Date.now() + 2 * 60 * 60 * 1000;

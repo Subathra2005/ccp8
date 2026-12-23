@@ -1,6 +1,6 @@
 ---
 name: ccp8-guide
-description: Understand and modify Subathra2005/ccp8, the Gemini-only handwritten answer evaluator. Use for TXT keys, teacher approval, PDF batches, marking split-ups, fixed totals, question-ID recovery, APIs, page behavior, setup, debugging, weakness reports, free retrieval, personalised worksheets, teacher and student sign-in, worksheet email and source navigation.
+description: Understand and modify Subathra2005/ccp8, the Gemini-only handwritten answer evaluator. Use for TXT keys, teacher approval, PDF batches, marking split-ups, teacher corrections, derived totals, question-ID recovery, APIs, page behavior, setup, debugging, weakness reports, free retrieval, personalised worksheets, teacher and student sign-in, worksheet email and source navigation.
 ---
 
 # CCP8 project guide
@@ -9,11 +9,11 @@ Use [Subathra2005/ccp8](https://github.com/Subathra2005/ccp8). Check the current
 
 ## Read the relevant reference
 
-- [API contracts](docs/ccp8/api.md): every inbound/outbound endpoint, payload, limit and failure.
+- [API contracts](docs/ccp8/api.md): request shapes, limits and failures.
 - [Pages](docs/ccp8/pages.md): sign-in, the teacher workspace, worksheet review and student workspace.
 - [Workflow](docs/ccp8/workflow.md): request lifecycle, configuration, tests and limitations.
 - [TXT key and marking policy](docs/ccp8/text-key.md): record format, explicit split-ups and flexible grading rules.
-- [Repository map](docs/ccp8/repository-map.md): every tracked file and change navigation.
+- [Repository map](docs/ccp8/repository-map.md): main source files by task.
 - [Worksheets](docs/ccp8/worksheets.md): curriculum metadata, topic reports, free retrieval/fallback, review, separate PDFs and student email.
 - [CLI trials](docs/ccp8/gemini-trial.md): optional all-question and Q19 diagnostics.
 - [README](README.md): runnable Mac setup and teacher instructions.
@@ -38,7 +38,11 @@ Use [Subathra2005/ccp8](https://github.com/Subathra2005/ccp8). Check the current
 
 Use React/TypeScript/Vite/Bootstrap, Express/TypeScript/Multer, native fetch and Poppler `pdfinfo` only for PDF validation. Accounts and session tokens use SQLite. HttpOnly cookies expire after eight hours. The SQLite archive retains teacher uploads, jobs and grading records. Keep Node 22.13+ compatibility.
 
-Trace TXT upload → parser → editable draft → approval/lock → original PDF + locked rubric → strict result validation and code scoring → nullable web results. A complete model response is still a proposed grade, not proof of handwriting or mathematical correctness. The user's 76.5-second full-sheet trial is a single observation, not a latency guarantee.
+## Teacher corrections
+
+Follow the approved rubric from key import through evaluation and review. The teacher can save the complete set of criterion awards for one question. A single criterion represents a whole unsplit question. Validate ownership, sheet revision, IDs and bounds. Never accept paper totals, percentages, choice flags or maxima from the browser. Preserve original AI marks and explanations.
+
+Use scorePaper for choice ranking and totals, then refresh learning evidence. Persist the scheme and batch together. A teacher can resolve unscored parts after checking the original. Other unresolved questions and unmatched IDs still withhold the total. Existing worksheets and sent copies retain their contents.
 
 ## Run CCP8 on another laptop
 

@@ -74,6 +74,9 @@ function validateResult(data,rubric,pages) {
     return {...r,criteria:criteria.map(c=>({...c,awarded_marks:uncertain?null:c.awarded_marks})),maximum_marks:q.maximumMarks,
       awarded_marks:uncertain?null:round(criteria.reduce((s,c)=>s+c.awarded_marks,0)),review_required:!!uncertain,counted:true};
   });
+  return scorePaper(questions,rubric,warnings);
+}
+function scorePaper(questions,rubric,warnings) {
   for(const group of rubric.choiceGroups) {
     const alternatives=questions.filter(q=>group.questionIds.includes(q.question));
     if(alternatives.some(q=>q.awarded_marks===null)) alternatives.forEach(q=>q.counted=null);
@@ -116,4 +119,4 @@ async function requestJson({input,responseSchema,apiKey,fetchImpl=fetch}) {
   return {model,elapsed_seconds:Math.round((Date.now()-started)/100)/10,usage:data.usage||null,result};
 }
 
-module.exports={evaluatePdf,validateResult,requestJson,getGeminiModel};
+module.exports={scorePaper,evaluatePdf,validateResult,requestJson,getGeminiModel};

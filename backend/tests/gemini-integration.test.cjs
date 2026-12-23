@@ -103,6 +103,19 @@ async function testTeacherFlow(model) {
   async function batch(count=1,bad=false){const f=new FormData();f.append('sessionId',draft.sessionId);for(let i=0;i<count;i++)f.append('answerSheets',new Blob([bad&&i===1?'not pdf':pdf()],{type:'application/pdf'}),`student${i}.pdf`);return poll((await post('/evaluate',f)).jobId);}
   let r=await batch(2,true);assert.equal(calls,1);assert.equal(r.results[0].data.totalMarks,4);assert.equal(r.results[0].data.provider,'gemini');assert.equal(r.results[0].data.usage.total_tokens,100);assert.equal(r.results[1].success,false);
   const evaluated=r.results[0].data;
+  const endpoint = `/teacher/history/${draft.sessionId}/evaluations/${evaluated.evaluationId}/marks`;
+  const question = evaluated.questions[0];
+  const edit = {revision:0, questionNumber:question.questionNumber, marks:[{id:question.criteria[0].id,mark:2.5}]};
+  assert.equal((await jsonPost(endpoint,edit,student)).status,403);
+  assert.equal((await jsonPost(endpoint,edit,otherTeacher)).status,404);
+  assert.equal((await jsonPost(endpoint,{...edit,totalMarks:4})).status,400);
+  const corrected = await (await jsonPost(endpoint,edit)).json();
+  assert.equal(corrected.totalMarks,2.5);
+  assert.equal(corrected.percentage,62.5);
+  assert.equal(corrected.learningReport.topics[0].earned,2.5);
+  assert.equal(corrected.questions[0].criteria[0].originalMarks,4);
+  assert.equal((await jsonPost(endpoint,edit)).status,409);
+  assert.equal(calls,1);
   const worksheetBody={evaluationId:evaluated.evaluationId,topicIds:evaluated.learningReport.topics.map(t=>t.id)};
   const start=await request(`/schemes/${draft.sessionId}/worksheets`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(worksheetBody)});assert.equal(start.status,202);
   const sheet=(await poll((await start.json()).jobId)).worksheet;assert.equal(sheet.questions.length,15);assert.equal(sheet.generatedCount,15);assert.equal(generatedCalls,1);
@@ -156,6 +169,7 @@ async function testTeacherFlow(model) {
     child=startServer();
     for(let i=0;i<150;i++){try{if((await fetch(base+'/health')).ok)break;}catch{}await sleep(30);}
     const archive=await request('/teacher/history/'+draft.sessionId).then(r=>r.json());
+    assert.equal(archive.results.find(r=>r.data?.evaluationId===evaluated.evaluationId).data.totalMarks,2.5);
     assert.ok(archive.results.length && archive.worksheets.length && archive.deliveries.length && archive.documents.length);
     assert.equal(archive.worksheets[0].reviewed,true);
     assert.equal((await request('/teacher/history/'+draft.sessionId,{},otherTeacher)).status,404);

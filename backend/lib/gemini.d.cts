@@ -26,3 +26,7 @@ export function evaluatePdf(options:{pdf:Buffer; rubric:Rubric; apiKey:string; p
 export function validateResult(data:unknown,rubric:Rubric,pages:number):GeminiReport['result'];
 
 export function requestJson(options:{input:unknown[]; responseSchema:unknown; apiKey:string; fetchImpl?:typeof fetch}):Promise<{model:string; elapsed_seconds:number; usage:Record<string,unknown>|null; result:unknown}>;
+
+type ScoreRow = Pick<GeminiQuestion, 'question'|'awarded_marks'|'counted'>;
+export function scorePaper(questions:ScoreRow[],rubric:Rubric,warnings:string[]):
+  Pick<GeminiReport['result'],'total_marks'|'review_required'> & {questions:ScoreRow[]};

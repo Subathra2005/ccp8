@@ -5,7 +5,7 @@ import FileUpload from "./components/FileUpload";
 import ScoreCard from "./components/ScoreCard";
 import QuestionResult from "./components/QuestionResult";
 import { BASE, api, waitForJob } from "./api";
-import type { Rubric, SheetResult, Worksheet } from "./types/evaluation";
+import type { FinalEvaluation, Rubric, SheetResult, Worksheet } from "./types/evaluation";
 interface Draft {
   convertedText?: string;
   sessionId: string;
@@ -269,14 +269,33 @@ export default function TeacherWorkspace() {
         </div>
       )}
       {results.map((r, i) => (
-        <article key={draft?.sessionId+":"+i} className="mt-5">
+        <article key={r.data?.evaluationId ?? draft?.sessionId+":"+i} className="mt-5">
           <h2>{r.filename}</h2>
           {r.success && r.data ? (
             <>
               <ScoreCard result={r.data} />
               {locked && draft && <LearningWorksheet saved={saved?.worksheets.filter(w=>w.evaluationId===r.data?.evaluationId)} result={r.data} sessionId={draft.sessionId} rubric={locked}/>}
               {r.data.questions.map((q) => (
-                <QuestionResult key={q.questionNumber} question={q} />
+                <QuestionResult key={q.questionNumber} question={q}
+                  disabled={loading || !draft || !r.data?.evaluationId}
+                  onSave={async marks => {
+                    setLoading(true);
+                    try {
+                      const data = await api<FinalEvaluation>(
+                        `/teacher/history/${draft!.sessionId}/evaluations/${r.data!.evaluationId}/marks`,
+                        {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ revision: r.data!.revision ?? 0, questionNumber: q.questionNumber, marks }),
+                        },
+                      );
+                      setResults(previous => previous.map(sheet =>
+                        sheet.data?.evaluationId === data.evaluationId ? { ...sheet, data } : sheet));
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                />
               ))}
             </>
           ) : (

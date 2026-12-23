@@ -402,7 +402,7 @@ router.post("/:id/:action", async (req, res) => {
     busy.delete(id);
   }
 });
-router.use(((error, req, res, next) => {
+router.use(((error, _req, res, _next) => {
   res.status(400).json({ message: error.message || "Student request failed." });
 }) as import("express").ErrorRequestHandler);
 export default router;

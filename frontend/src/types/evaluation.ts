@@ -35,6 +35,7 @@ export interface Rubric {
   instructions: string;
 }
 export interface CriterionAward {
+  originalMarks?: number | null;
   mistakeType?: MistakeType;
   learningNote?: string;
   id: string;
@@ -58,6 +59,7 @@ export interface QuestionEvaluation {
   manualReviewRequired: boolean;
 }
 export interface FinalEvaluation {
+  revision?: number;
   evaluationId?: string;
   learningReport?: LearningReport;
   totalMarks: number | null;

@@ -56,3 +56,7 @@ Failures return 400 or a failed job; grading results are unchanged. Worksheets s
 ## Verification
 
 Tests cover metadata validation/backward compatibility, excluded evidence, topic sums, extraction and privacy, no-call complete retrieval, single-call gaps, provenance, incomplete/duplicate generated output, HTTP worksheet creation/approval, and student-print answer exclusion/XSS escaping. The local browser smoke test was blocked by the environment's Chromium process/socket restriction; actual Mac print-dialog behavior still needs a user check. A live free-source request was exercised, and its false-positive prose candidate was used to tighten extraction. No live Gemini worksheet call was made by the coding agent.
+
+## After a grade correction
+
+Saving a question refreshes the topic report and default topic selection using the newly counted work. Adjusted parts use a neutral teacher note. Existing worksheet drafts, approvals and deliveries keep their original contents. Generate a new worksheet to use the revised evidence.

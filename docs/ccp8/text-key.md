@@ -22,7 +22,7 @@ END_RECORD: Q01
 
 Fields begin at the start of a line. Indented continuation lines belong to the preceding field. Required record fields: QUESTION_NUMBER, MARKS, QUESTION, ANSWER. Record labels must be unique and matched. Repeated QUESTION_NUMBER values require distinct SUBPART values; these become one question with separately capped criteria. Options and CASE_STUDY_CONTEXT are preserved. SOURCE_PAGES are historical metadata, not renderable images; rubric keyPages is empty.
 
-MARKS supports a number followed by optional parenthetical commentary, as in the user's supplied key. Explicit MARKING_CRITERIA is preferred. The parser also recognises `SOURCE_NOTE: Marks breakdown: modulus 1 mark, argument 2 marks.` and validates its sum. Otherwise it creates one flexible criterion per record, not guessed equal step splits. Review unsupported prose allocations in the JSON editor. SOURCE_NOTE and confidence warnings are shown for review. ADDITIONAL_VERIFICATION does not override ANSWER/CORRECT_OPTION.
+MARKS supports a number followed by optional parenthetical commentary. Explicit MARKING_CRITERIA is preferred. The parser also recognises `SOURCE_NOTE: Marks breakdown: modulus 1 mark, argument 2 marks.` and validates its sum. Otherwise it creates one flexible criterion per record, not guessed equal step splits. Review unsupported prose allocations in the JSON editor. SOURCE_NOTE and confidence warnings are shown for review. ADDITIONAL_VERIFICATION does not override ANSWER/CORRECT_OPTION.
 
 Use `CHOICE_GROUPS: [{"id":"choice","questionIds":["20.A","20.B"],"choose":1}]` for complete equal-mark alternatives; their QUESTION_NUMBER fields can be 20.A and 20.B. Missing choice declarations warn for teacher confirmation. Invalid groups or totals fail instead of rescaling.
 
@@ -38,3 +38,7 @@ These qualitative judgments are model instructions, not a deterministic mathemat
 ## Lessons and subtopics
 
 Optional SUBJECT, CLASS, BOARD, SYLLABUS, LANGUAGE and LESSONS headers plus LESSON/SUBTOPIC per record enable topic reports and personalised worksheets. See [worksheet format and workflow](worksheets.md). These fields do not change the marking maxima or bypass teacher approval.
+
+## How the split affects teacher corrections
+
+A single criterion gives the teacher one mark field for the question. Use separate criteria for independently editable parts such as (a) and (b). Approval fixes these maxima. A later correction affects only the selected student's awards.
